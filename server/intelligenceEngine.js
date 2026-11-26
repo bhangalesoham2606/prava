@@ -7,6 +7,16 @@
  * in plain English, with specific amounts and recommended actions.
  */
 
+import { eq } from "drizzle-orm";
+import {
+  accountingEntries as accountingEntriesTable,
+  actionItems as actionItemsTable,
+  documentExtractions,
+  documents as documentsTable,
+  gstPreparations as gstPreparationsTable,
+  reconciliationItems as reconciliationItemsTable,
+} from "../drizzle/schema.js";
+import { getDb } from "./db.js";
 import { inMemoryDocuments, inMemoryExtractions, inMemoryTasks, inMemoryActionItems, inMemoryAccountingEntries, inMemoryReconciliationItems } from "./operations.js";
 import { analyzeTdsForBusiness, getTdsDashboardSummary } from "./tdsEngine.js";
 import { buildAccountsReceivable, buildAccountsPayable, getArApDashboardSummary } from "./arApEngine.js";
@@ -351,16 +361,45 @@ function buildCashFlowProjection(arData, apData, tdsData) {
  * @returns {object} Complete intelligence analysis
  */
 export async function runBusinessIntelligence(businessId) {
-  // Get all data for this business
-  const documents = inMemoryDocuments.filter(d => d.document?.businessId === businessId);
-  const reconciliationItems = inMemoryReconciliationItems.filter(r => r.businessId === businessId);
-  const actionItems = inMemoryActionItems.filter(a => a.businessId === businessId);
-  const accountingEntries = inMemoryAccountingEntries.filter(e => e.businessId === businessId);
-  const tasks = inMemoryTasks.filter(t => t.businessId === businessId);
-  const gstPreparations = tasks
-    .filter(t => t.type === "gst_return_preparation" && t.preparation)
-    .map(t => t.preparation)
-    .filter(Boolean);
+  let documents = [];
+  let reconciliationItems = [];
+  let actionItems = [];
+  let accountingEntries = [];
+  let gstPreparations = [];
+
+  const db = await getDb();
+  if (db) {
+    const [docExtRows, reconRows, actionRows, entryRows, prepRows] = await Promise.all([
+      db
+        .select({ document: documentsTable, extraction: documentExtractions })
+        .from(documentsTable)
+        .leftJoin(documentExtractions, eq(documentsTable.id, documentExtractions.documentId))
+        .where(eq(documentsTable.businessId, businessId)),
+      db.select().from(reconciliationItemsTable).where(eq(reconciliationItemsTable.businessId, businessId)),
+      db.select().from(actionItemsTable).where(eq(actionItemsTable.businessId, businessId)),
+      db.select().from(accountingEntriesTable).where(eq(accountingEntriesTable.businessId, businessId)),
+      db.select().from(gstPreparationsTable).where(eq(gstPreparationsTable.businessId, businessId)),
+    ]);
+
+    documents = docExtRows.map(row => ({
+      document: row.document,
+      extraction: row.extraction || null,
+    }));
+    reconciliationItems = reconRows;
+    actionItems = actionRows;
+    accountingEntries = entryRows;
+    gstPreparations = prepRows;
+  } else {
+    documents = inMemoryDocuments.filter(d => d.document?.businessId === businessId);
+    reconciliationItems = inMemoryReconciliationItems.filter(r => r.businessId === businessId);
+    actionItems = inMemoryActionItems.filter(a => a.businessId === businessId);
+    accountingEntries = inMemoryAccountingEntries.filter(e => e.businessId === businessId);
+    const tasks = inMemoryTasks.filter(t => t.businessId === businessId);
+    gstPreparations = tasks
+      .filter(t => t.type === "gst_return_preparation" && t.preparation)
+      .map(t => t.preparation)
+      .filter(Boolean);
+  }
 
   // Run TDS analysis
   const tdsAnalysis = analyzeTdsForBusiness(documents);

@@ -1146,6 +1146,9 @@ export async function deleteInvoiceForUser(userId, documentId) {
     }
 
     saveStateToDisk();
+    import("./weaviateVectorDb.js")
+      .then((m) => m.deleteDocumentVector(numericId))
+      .catch(() => {});
     return { success: true, message: "Invoice deleted successfully.", documentId: numericId };
   }
 
@@ -1178,6 +1181,10 @@ export async function deleteInvoiceForUser(userId, documentId) {
 
   // Removing an invoice changes the financial position.
   await refreshFinancialSummarySafely(db, row[0].businessId, "document-delete");
+
+  import("./weaviateVectorDb.js")
+    .then((m) => m.deleteDocumentVector(numericId))
+    .catch(() => {});
 
   return { success: true, message: "Invoice deleted successfully.", documentId: numericId };
 }
@@ -1972,6 +1979,7 @@ export async function resolveReconciliationItem(userId, input) {
   if (!db) {
     const item = inMemoryReconciliationItems.find(r => r.id === input.reconciliationId);
     if (!item) throw new Error("Reconciliation item not found.");
+    await requireMember(userId, item.businessId);
     item.status = input.resolution;
     item.resolvedByUserId = userId;
     item.resolvedAt = new Date();

@@ -1117,25 +1117,33 @@ const DEFAULT_COPILOT_RESPONSE = {
     "Central Goods and Services Tax Act, 2017",
     "Companies Act, 2013 (Schedule III Accounting)",
   ],
-  answer: "Based on Indian statutory tax provisions for Prava Technologies Private Limited (Turnover: ₹15 Cr, GSTIN: 27AABCP8821F1Z2), all corporate transactions must maintain strict source documentation, Form GSTR-2B reflection, and quarterly Advance Tax compliance.",
+  answer: "Based on Indian statutory tax provisions for your registered business, all commercial transactions should maintain valid tax invoices, Form GSTR-2B reflection for ITC claims, and timely Advance Tax and TDS deposits.",
   actionItems: [
     "Reconcile inward invoices against GSTR-2B before monthly GSTR-3B filing.",
-    "Deposit quarterly Advance Tax on Challan 280 (15% Jun, 45% Sep, 75% Dec, 100% Mar).",
+    "Deposit quarterly Advance Tax on Challan 280 (15% Jun, 45% Sep, 75% Dec, 100% Mar) where net liability exceeds ₹10,000.",
     "Ensure all supplier payables comply with Section 43B(h) and TDS deduction rules.",
   ],
   riskAssessment: "MODERATE (Standard Operating Verification)",
 };
 
+function buildDefaultCopilotAnswer(businessContext = {}) {
+  const name = businessContext?.name;
+  const gstin = businessContext?.gstin;
+  if (!name) return DEFAULT_COPILOT_RESPONSE.answer;
+  const qualifier = gstin ? `${name} (GSTIN: ${gstin})` : name;
+  return `Based on Indian statutory tax provisions for ${qualifier}, all commercial transactions should maintain valid tax invoices, Form GSTR-2B reflection for ITC claims, and timely Advance Tax and TDS deposits.`;
+}
+
 export function askCaCopilotRag(query, businessContext = {}) {
   const q = (query || "").toLowerCase();
-  const matched = COPILOT_KNOWLEDGE_RULES.find(rule => rule.keywords.some(kw => q.includes(kw.toLowerCase()))) || DEFAULT_COPILOT_RESPONSE;
+  const matched = COPILOT_KNOWLEDGE_RULES.find(rule => rule.keywords.some(kw => q.includes(kw.toLowerCase())));
 
   return {
     query,
-    answer: matched.answer,
-    legalCitations: matched.legalCitations,
-    actionItems: matched.actionItems,
-    riskAssessment: matched.riskAssessment,
+    answer: matched ? matched.answer : buildDefaultCopilotAnswer(businessContext),
+    legalCitations: (matched || DEFAULT_COPILOT_RESPONSE).legalCitations,
+    actionItems: (matched || DEFAULT_COPILOT_RESPONSE).actionItems,
+    riskAssessment: (matched || DEFAULT_COPILOT_RESPONSE).riskAssessment,
     certifiedTimestamp: new Date().toISOString(),
     caSignature: "Prava Autonomous CA Replacement Intelligence",
   };

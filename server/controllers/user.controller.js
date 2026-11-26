@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { HttpError } from "../../shared/_core/errors.js";
-import { getUserByIdentifier, verifyPassword, hashPassword, saveDbStateToDisk, inMemoryUsers } from "../db.js";
+import { getUserById, getUserByIdentifier, updateUserPassword, verifyPassword } from "../db.js";
 import { verifyAdministratorPassword } from "../adminSecurity.js";
+import { revokeAllUserSessions } from "../services/session.service.js";
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required."),
@@ -25,9 +26,10 @@ export async function changePassword(user, rawInput) {
     throw new HttpError(400, "New password cannot be the same as your current password.");
   }
 
-  // Find user in DB
-  const dbUsers = Array.from(inMemoryUsers.values());
-  const targetUser = dbUsers.find(u => u.id === user.id) || await getUserByIdentifier(user.email || user.phone);
+  // Find user across MySQL or in-memory store
+  const targetUser =
+    (user.id ? await getUserById(user.id) : null) ||
+    (user.email || user.phone ? await getUserByIdentifier(user.email || user.phone) : null);
 
   if (!targetUser) {
     throw new HttpError(404, "User account not found.");
@@ -40,8 +42,10 @@ export async function changePassword(user, rawInput) {
   } else if (targetUser.passwordHash && targetUser.passwordSalt) {
     isCurrentValid = verifyPassword(input.currentPassword, targetUser.passwordHash, targetUser.passwordSalt);
   } else {
-    // If legacy user had no password yet, any initial attempt can set it, but verify minimum
-    isCurrentValid = true;
+    throw new HttpError(
+      400,
+      "No password is configured for this account. Use 'Forgot password?' to set a password."
+    );
   }
 
   if (!isCurrentValid) {
@@ -49,11 +53,9 @@ export async function changePassword(user, rawInput) {
   }
 
   // Hash new password and save
-  const { updateUserPassword } = await import("../db.js");
   await updateUserPassword(targetUser.id, input.newPassword);
 
   // Invalidate other active sessions for this user
-  const { revokeAllUserSessions } = await import("../services/session.service.js");
   if (targetUser.openId) {
     revokeAllUserSessions(targetUser.openId);
   }
@@ -70,8 +72,7 @@ export async function changePassword(user, rawInput) {
 export async function getSecurityProfile(user) {
   if (!user) throw new HttpError(401, "Authentication required.");
 
-  const dbUsers = Array.from(inMemoryUsers.values());
-  const fullUser = dbUsers.find(u => u.id === user.id) || user;
+  const fullUser = (user.id ? await getUserById(user.id) : null) || user;
 
   return {
     id: fullUser.id,

@@ -1,6 +1,7 @@
-import { getDb } from "./db.js";
+import { getBusinessForUser, getBusinessesForUser, getDb } from "./db.js";
 import { businesses, documents, documentExtractions, gstPreparations, operationalTasks } from "../drizzle/schema.js";
 import { and, desc, eq } from "drizzle-orm";
+import { HttpError } from "../shared/_core/errors.js";
 
 // In-memory adjustment store for live spreadsheet adjustments per workspace
 const workspaceAdjustments = new Map();
@@ -209,21 +210,30 @@ function getBaselineInvoices(businessGstin, businessName) {
  * Loads the complete CA GST Filing workbench data for a business and period.
  */
 export async function getGstFilingWorkbench(userId, businessId, period = "2026-09") {
-  const db = await getDb();
-  let businessGstin = "27AABCU9603R1ZM";
-  let businessName = "Prava Enterprise Workspace";
+  let resolvedBusinessId = businessId ? Number(businessId) : undefined;
+  let authorizedBusiness = null;
 
-  if (db) {
-    if (!businessId || businessId <= 0) {
-      const bizList = await db.select().from(businesses).limit(1);
-      if (bizList[0]) businessId = bizList[0].id;
+  if (resolvedBusinessId && resolvedBusinessId > 0) {
+    authorizedBusiness = await getBusinessForUser(resolvedBusinessId, userId);
+    if (!authorizedBusiness) {
+      throw new HttpError(403, "You do not have access to this workspace.");
     }
-    if (businessId && businessId > 0) {
-      const biz = await db.select().from(businesses).where(eq(businesses.id, businessId)).limit(1);
-      if (biz[0]) {
-        businessGstin = biz[0].gstin || businessGstin;
-        businessName = biz[0].name || businessName;
-      }
+  } else {
+    const userBusinesses = await getBusinessesForUser(userId);
+    authorizedBusiness = userBusinesses[0] ?? null;
+    resolvedBusinessId = authorizedBusiness?.id;
+  }
+
+  businessId = resolvedBusinessId || 0;
+  const db = await getDb();
+  let businessGstin = authorizedBusiness?.gstin || "27AABCU9603R1ZM";
+  let businessName = authorizedBusiness?.name || "Prava Enterprise Workspace";
+
+  if (db && businessId > 0) {
+    const biz = await db.select().from(businesses).where(eq(businesses.id, businessId)).limit(1);
+    if (biz[0]) {
+      businessGstin = biz[0].gstin || businessGstin;
+      businessName = biz[0].name || businessName;
     }
   }
 

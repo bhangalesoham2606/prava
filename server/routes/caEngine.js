@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { HttpError } from "../../shared/_core/errors.js";
 import { requireUser, sendData, sendError } from "../_core/middleware.js";
 import {
   calculateAdvanceTax,
@@ -13,7 +14,6 @@ import {
   auditVendorInvoice,
   generateSchedule3Financials,
   generateForm3CDTaxAudit,
-  askCaCopilotRag,
   askCaCopilotRagVector,
 } from "../caEngine.js";
 import { getBusinessesForUser, getBusinessForUser } from "../db.js";
@@ -22,7 +22,17 @@ import { listDocumentsForUser } from "../operations.js";
 const router = Router();
 
 async function resolveBusinessId(userId, inputBusinessId) {
-  if (inputBusinessId) return inputBusinessId;
+  if (inputBusinessId !== undefined && inputBusinessId !== null && inputBusinessId !== "") {
+    const parsed = Number(inputBusinessId);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      throw new HttpError(400, "A valid positive businessId is required.");
+    }
+    const member = await getBusinessForUser(parsed, userId);
+    if (!member) {
+      throw new HttpError(403, "You do not have access to this workspace.");
+    }
+    return parsed;
+  }
   const bizList = await getBusinessesForUser(userId);
   return bizList?.[0]?.id;
 }
@@ -160,22 +170,24 @@ router.post("/gstr2b-reconcile", gstr2bReconcileHandler);
 // TDS Compliance
 router.get("/tds-compliance", async (req, res) => {
   try {
-    const businessId = await resolveBusinessId(req.user.id, req.query.businessId ? parseInt(req.query.businessId, 10) : undefined);
+    const businessId = await resolveBusinessId(req.user.id, req.query.businessId);
     const { analyzeTdsForBusiness } = await import("../tdsEngine.js");
-    const tdsAnalysis = businessId ? analyzeTdsForBusiness(businessId) : null;
+    const docs = businessId ? await listDocumentsForUser(req.user.id, businessId) : [];
+    const tdsAnalysis = businessId ? analyzeTdsForBusiness(docs) : null;
     const base = getTdsComplianceOverview();
 
     if (tdsAnalysis && tdsAnalysis.vendorsWithTdsObligation > 0) {
       // Map live section totals into compliance breakdown
       const sectionMap = {};
       for (const v of tdsAnalysis.vendors) {
-        if (v.status === "deduction_required" || v.status === "threshold_exceeded") {
-          const sec = v.applicableSection || "194C";
-          sectionMap[sec] = (sectionMap[sec] || 0) + (v.estimatedTdsMinor || 0);
+        if (v.hasTdsObligation) {
+          const applicablePayment = (v.payments || []).find(p => p.applicable);
+          const sec = applicablePayment?.section || "194C";
+          sectionMap[sec] = (sectionMap[sec] || 0) + (v.totalTdsMinor || 0);
         }
       }
-      base.totalTdsDue = Math.round(tdsAnalysis.totalTdsToDeductMinor / 100);
-      base.totalTdsPendingDeposit = Math.round(tdsAnalysis.totalTdsToDeductMinor / 100);
+      base.totalTdsDue = Math.round((tdsAnalysis.totalTdsRequiredMinor || 0) / 100);
+      base.totalTdsPendingDeposit = base.totalTdsDue;
       base.sections = base.sections.map(s => {
         const secAmtMinor = sectionMap[s.section] || 0;
         return {
@@ -326,12 +338,12 @@ router.get("/form3cd-tax-audit", async (_req, res) => {
 // Ask Copilot (RAG)
 router.post("/ask-copilot", async (req, res) => {
   try {
-    const schema = z.object({ query: z.string() });
-    const parsed = schema.parse(req.body);
+    const schema = z.object({ query: z.string().trim().min(1, "Query is required.").max(2000) });
+    const parsed = schema.parse(req.body ?? {});
     const result = await askCaCopilotRagVector(parsed.query);
     return sendData(res, result);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 
@@ -359,17 +371,33 @@ import {
   getUnifiedComplianceCalendar,
 } from "../services/businessWorkflows.js";
 
+const gstNoticeDefenseBodySchema = z.object({
+  businessId: z.coerce.number().int().positive().optional(),
+  noticeNumber: z.string().trim().max(128).optional(),
+  noticeType: z.string().trim().max(32).optional(),
+  taxPeriod: z.string().trim().max(64).optional(),
+  discrepancyType: z.string().trim().max(64).optional(),
+  allegedTaxDifference: z.coerce.number().finite().nonnegative().max(1e12).optional(),
+  noticeDate: z.string().trim().max(32).optional(),
+});
+
+const ledgerReconciliationBodySchema = z.object({
+  businessId: z.coerce.number().int().positive().optional(),
+  partyName: z.string().trim().min(1).max(200).optional(),
+});
+
 // 1. GST Notice Management & DRC-06 Defense
 router.post("/gst-notice-defense", async (req, res) => {
   try {
-    const businessId = await resolveBusinessId(req.user.id, req.body.businessId);
+    const parsed = gstNoticeDefenseBodySchema.parse(req.body ?? {});
+    const businessId = await resolveBusinessId(req.user.id, parsed.businessId);
     const business = await getBusinessForUser(businessId, req.user.id);
-    if (!business) return sendError(res, new Error("Business workspace not found."), 404);
+    if (!business) return sendError(res, new HttpError(404, "Business workspace not found."), 404);
 
-    const result = analyzeAndDraftGstNotice(business, req.body);
+    const result = analyzeAndDraftGstNotice(business, parsed);
     return sendData(res, result);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 
@@ -418,15 +446,16 @@ router.get("/tds-workflow", async (req, res) => {
 // 5. Vendor & Customer Ledger Reconciliation
 router.post("/ledger-reconciliation", async (req, res) => {
   try {
-    const businessId = await resolveBusinessId(req.user.id, req.body.businessId);
+    const parsed = ledgerReconciliationBodySchema.parse(req.body ?? {});
+    const businessId = await resolveBusinessId(req.user.id, parsed.businessId);
     const business = await getBusinessForUser(businessId, req.user.id);
-    if (!business) return sendError(res, new Error("Business workspace not found."), 404);
+    if (!business) return sendError(res, new HttpError(404, "Business workspace not found."), 404);
 
-    const partyName = req.body.partyName || "AWS India";
+    const partyName = parsed.partyName || "AWS India";
     const result = reconcilePartyLedgers(business, partyName);
     return sendData(res, result);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 

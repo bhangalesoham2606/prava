@@ -251,14 +251,15 @@ export function buildCaAdvisoryResponse(query, financials, businessProfile, cust
   if (q.includes("advance tax") || q.includes("installment") || q.includes("234c")) {
     const profit = Math.max(0, financials.revenueMinor - financials.expensesMinor) / 100;
     const estTax = Math.round(profit * 0.22 * 1.04);
-    const netPayable = Math.max(0, estTax - 250000);
+    const tdsCreditInr = Number(financials.tdsCreditInr) || 0;
+    const netPayable = Math.max(0, estTax - tdsCreditInr);
     return {
       title: "Statutory Advance Tax Computation & Planning",
       sectionsReferenced: ["Section 208", "Section 211", "Section 234C of Income Tax Act"],
-      analysis: `Based on your verified annual revenue of ₹${(financials.revenueMinor / 100).toLocaleString("en-IN")} and expenses of ₹${(financials.expensesMinor / 100).toLocaleString("en-IN")}, your estimated net taxable profit is ₹${profit.toLocaleString("en-IN")}. Under Section 115BAA concessional corporate tax (22% + 4% cess = 22.88%), your annual tax liability is approx ₹${estTax.toLocaleString("en-IN")}. After factoring in TDS credit of ₹2,50,000, your net Advance Tax liability is ₹${netPayable.toLocaleString("en-IN")}.`,
+      analysis: `Based on your recorded annual revenue of ₹${(financials.revenueMinor / 100).toLocaleString("en-IN")} and expenses of ₹${(financials.expensesMinor / 100).toLocaleString("en-IN")}, your estimated net profit is ₹${profit.toLocaleString("en-IN")}. Under Section 115BAA concessional corporate tax (22% + 4% cess = 22.88%), gross tax before TDS credit is approx ₹${estTax.toLocaleString("en-IN")}${tdsCreditInr > 0 ? `. After verified TDS credit of ₹${tdsCreditInr.toLocaleString("en-IN")}, net Advance Tax liability is ₹${netPayable.toLocaleString("en-IN")}` : " (before Form 26AS / AIS TDS credit reconciliation)"}.`,
       actionPlan: [
-        `Q1 (15th June): 15% = ₹${Math.round(netPayable * 0.15).toLocaleString("en-IN")} (Paid)`,
-        `Q2 (15th September): 45% cumulative = ₹${Math.round(netPayable * 0.45).toLocaleString("en-IN")} (Current Due)`,
+        `Q1 (15th June): 15% cumulative = ₹${Math.round(netPayable * 0.15).toLocaleString("en-IN")}`,
+        `Q2 (15th September): 45% cumulative = ₹${Math.round(netPayable * 0.45).toLocaleString("en-IN")}`,
         `Q3 (15th December): 75% cumulative = ₹${Math.round(netPayable * 0.75).toLocaleString("en-IN")}`,
         `Q4 (15th March): 100% cumulative = ₹${netPayable.toLocaleString("en-IN")}`,
       ],

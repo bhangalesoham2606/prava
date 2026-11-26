@@ -228,21 +228,25 @@ export async function scanAndScheduleReminders(businessId, recipientEmail) {
   }
 
   // 3. OCR Review Required Documents
-  const bizDocs = inMemoryDocuments.filter(
-    d => d.businessId === numBizId && (d.status === "review" || d.status === "failed")
-  );
-  for (const doc of bizDocs) {
+  const bizDocs = inMemoryDocuments.filter(entry => {
+    const doc = entry.document || entry;
+    return Number(doc.businessId) === numBizId &&
+      (doc.status === "review" || doc.status === "needs_review" || doc.status === "failed");
+  });
+  for (const entry of bizDocs) {
+    const doc = entry.document || entry;
+    const filename = doc.originalName || doc.filename || "Uploaded Invoice";
     const eventKey = `doc_ocr_${doc.id}`;
     scheduleReminder({
       businessId: numBizId,
       type: "ocr_failure",
       eventKey,
-      title: `OCR Review Required: ${doc.filename || "Uploaded Invoice"}`,
-      description: doc.ocrError || "Human verification required to confirm extracted tax values.",
+      title: `OCR Review Required: ${filename}`,
+      description: doc.errorMessage || doc.ocrError || "Human verification required to confirm extracted tax values.",
       dueDate: now.toISOString(),
       recipientEmail,
       link: `/documents/${doc.id}/review`,
-      metadata: { documentId: doc.id, filename: doc.filename },
+      metadata: { documentId: doc.id, filename },
     });
   }
 }
@@ -253,11 +257,15 @@ export async function scanAndScheduleReminders(businessId, recipientEmail) {
  * - Enforces 24-hour cooldown between duplicate email transmissions.
  * - Safely dispatches transactional notification emails.
  */
-export async function dispatchPendingReminders() {
+export async function dispatchPendingReminders({ businessIds = null } = {}) {
   const now = new Date();
   const results = { dispatched: 0, skipped: 0, failed: 0 };
+  const allowedIds = Array.isArray(businessIds) ? new Set(businessIds.map(Number)) : null;
 
   for (const rem of remindersStore) {
+    if (allowedIds && !allowedIds.has(Number(rem.businessId))) {
+      continue;
+    }
     if (rem.status === "cancelled" || !rem.recipientEmail) {
       continue;
     }

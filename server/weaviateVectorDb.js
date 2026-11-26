@@ -4,7 +4,6 @@ import { CA_STATUTORY_KNOWLEDGE_BASE } from "./caRag.js";
 const COLLECTION_NAME = "PravaKnowledgeBase";
 
 let clientInstance = null;
-let isInitializing = false;
 let initPromise = null;
 
 /**
@@ -227,21 +226,39 @@ export async function indexDocumentVector(docData) {
   }
 }
 
+export async function deleteDocumentVector(documentId) {
+  if (!documentId) return false;
+  try {
+    const client = await getWeaviateClient();
+    if (!client) return false;
+
+    const col = client.collections.get(COLLECTION_NAME);
+    const filter = Filters.and(
+      col.filter.byProperty("docType").equal("business_document"),
+      col.filter.byProperty("documentId").equal(Number(documentId))
+    );
+    await col.data.deleteMany(filter);
+    return true;
+  } catch (error) {
+    console.warn("[Weaviate] Document vector deletion warning:", error.message);
+    return false;
+  }
+}
+
 /**
  * Search user business documents via hybrid vector search
  */
 export async function searchBusinessDocumentsRag(businessId, query, limit = 4) {
+  if (!businessId) return [];
   try {
     const client = await getWeaviateClient();
     if (!client) return [];
 
     const col = client.collections.get(COLLECTION_NAME);
-    const filter = businessId
-      ? Filters.and(
-          col.filter.byProperty("docType").equal("business_document"),
-          col.filter.byProperty("businessId").equal(Number(businessId))
-        )
-      : col.filter.byProperty("docType").equal("business_document");
+    const filter = Filters.and(
+      col.filter.byProperty("docType").equal("business_document"),
+      col.filter.byProperty("businessId").equal(Number(businessId))
+    );
 
     const response = await col.query.hybrid(query, {
       limit,

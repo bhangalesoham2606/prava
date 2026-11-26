@@ -5,7 +5,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { COOKIE_NAME, SEED_CA_DEFAULT_PASSWORD, SEED_CA_EMAIL } from "../shared/const.js";
 import { adminAuditEvents, caCredentials, caProfiles, users } from "../drizzle/schema.js";
-import { getDb, getUserByEmail } from "./db.js";
+import { getDb } from "./db.js";
+import { createAttemptTracker } from "./_core/security.js";
 import { getSessionCookieOptions } from "./_core/cookies.js";
 import { sdk } from "./_core/sdk.js";
 
@@ -13,37 +14,12 @@ const scryptAsync = promisify(scrypt);
 
 export { SEED_CA_DEFAULT_PASSWORD, SEED_CA_EMAIL };
 
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 15 * 60 * 1000;
-const attempts = new Map();
+const caLoginAttempts = createAttemptTracker({ maxAttempts: 5, windowMs: 15 * 60 * 1000 });
 
 export const caLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1).max(256),
 });
-
-function clientKey(req) {
-  return req?.ip ?? req?.socket?.remoteAddress ?? "unknown";
-}
-
-function canAttempt(key) {
-  const state = attempts.get(key);
-  if (!state) return true;
-  if (Date.now() - state.startedAt >= WINDOW_MS) {
-    attempts.delete(key);
-    return true;
-  }
-  return state.count < MAX_ATTEMPTS;
-}
-
-function recordFailure(key) {
-  const current = attempts.get(key);
-  if (!current || Date.now() - current.startedAt >= WINDOW_MS) {
-    attempts.set(key, { count: 1, startedAt: Date.now() });
-    return;
-  }
-  attempts.set(key, { ...current, count: current.count + 1 });
-}
 
 export async function hashCaPassword(password, salt) {
   const derived = await scryptAsync(password, salt, 64);
@@ -116,8 +92,7 @@ export async function verifyCaPassword(userId, email, supplied) {
 }
 
 export async function signInCa(ctx, input) {
-  const key = clientKey(ctx.req);
-  if (!canAttempt(key)) {
+  if (!caLoginAttempts.canAttempt(ctx.req)) {
     throw new HttpError(429, "Too many sign-in attempts. Please wait 15 minutes before trying again.");
   }
 
@@ -150,7 +125,7 @@ export async function signInCa(ctx, input) {
   }
 
   if (!user || user.role !== "ca") {
-    recordFailure(key);
+    caLoginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "No Chartered Accountant account found for this email. CA access is granted exclusively by Prava Administrators.");
   }
 
@@ -160,11 +135,11 @@ export async function signInCa(ctx, input) {
 
   const credentialsAreValid = await verifyCaPassword(user.id, normalizedEmail, input.password);
   if (!credentialsAreValid) {
-    recordFailure(key);
+    caLoginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid Chartered Accountant password.");
   }
 
-  attempts.delete(key);
+  caLoginAttempts.clear(ctx.req);
 
   if (db) {
     await db.insert(adminAuditEvents).values({

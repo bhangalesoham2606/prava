@@ -4,46 +4,21 @@ import {
   getUserByEmail,
   getUserByIdentifier,
   getUserById,
-  getUserByOpenId,
   registerUser,
   verifyPassword,
-  hashPassword,
   getBusinessesForUser,
   createBusinessWithOwner,
   recordUserSignIn,
+  updateUserPassword,
 } from "../db.js";
 import { verifyAdministratorPassword } from "../adminSecurity.js";
+import { createAttemptTracker } from "../_core/security.js";
 import { issueOtpChallenge, resendOtpChallenge, verifyOtpChallenge } from "../services/otp.service.js";
 import { createAuthenticatedSession, destroyAuthenticatedSession, revokeAllUserSessions } from "../services/session.service.js";
 import { SignJWT, jwtVerify } from "jose";
 
 const LOCAL_ADMIN_EMAIL = "omambole2007@gmail.com";
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 15 * 60 * 1000;
-const attempts = new Map();
-
-function clientKey(req) {
-  return req?.ip ?? req?.socket?.remoteAddress ?? "unknown";
-}
-
-function canAttempt(key) {
-  const state = attempts.get(key);
-  if (!state) return true;
-  if (Date.now() - state.startedAt >= WINDOW_MS) {
-    attempts.delete(key);
-    return true;
-  }
-  return state.count < MAX_ATTEMPTS;
-}
-
-function recordFailure(key) {
-  const current = attempts.get(key);
-  if (!current || Date.now() - current.startedAt >= WINDOW_MS) {
-    attempts.set(key, { count: 1, startedAt: Date.now() });
-    return;
-  }
-  attempts.set(key, { ...current, count: current.count + 1 });
-}
+const loginAttempts = createAttemptTracker({ maxAttempts: 5, windowMs: 15 * 60 * 1000 });
 
 // Validation Schemas
 export const loginCredentialsSchema = z.object({
@@ -118,8 +93,7 @@ function getJwtSecret() {
  * User is NOT authenticated yet.
  */
 export async function loginStep1(ctx, rawInput) {
-  const key = clientKey(ctx.req);
-  if (!canAttempt(key)) {
+  if (!loginAttempts.canAttempt(ctx.req)) {
     throw new HttpError(429, "Too many failed attempts. Please wait before trying again.");
   }
 
@@ -132,11 +106,11 @@ export async function loginStep1(ctx, rawInput) {
     const user = await getUserByEmail(normalizedEmail);
     const isValid = await verifyAdministratorPassword(user?.id || 1, normalizedEmail, input.password);
     if (!isValid) {
-      recordFailure(key);
+      loginAttempts.recordFailure(ctx.req);
       throw new HttpError(401, "Invalid email or password.");
     }
 
-    attempts.delete(key);
+    loginAttempts.clear(ctx.req);
     // Issue OTP Challenge for Admin
     const challenge = await issueOtpChallenge({
       identifier: normalizedEmail,
@@ -151,7 +125,7 @@ export async function loginStep1(ctx, rawInput) {
       requireOtp: true,
       challengeId: challenge.challengeId,
       challengeToken: challenge.challengeId,
-      method: "email",
+      method: challenge.method,
       maskedTarget: challenge.maskedTarget,
       expiryMinutes: challenge.expiryMinutes,
       message: challenge.message,
@@ -161,23 +135,23 @@ export async function loginStep1(ctx, rawInput) {
   // 2. Business User / Client Check
   const user = await getUserByIdentifier(rawEmail);
   if (!user) {
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
   }
 
   // Validate Password
   if (!user.passwordHash || !user.passwordSalt) {
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "No password has been configured for this account. Please use 'Forgot password?' or register a new workspace.");
   }
 
   const isValid = verifyPassword(input.password, user.passwordHash, user.passwordSalt);
   if (!isValid) {
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
   }
 
-  attempts.delete(key);
+  loginAttempts.clear(ctx.req);
 
   const targetEmail = user.email || user.phone;
   const challenge = await issueOtpChallenge({
@@ -193,7 +167,7 @@ export async function loginStep1(ctx, rawInput) {
     requireOtp: true,
     challengeId: challenge.challengeId,
     challengeToken: challenge.challengeId,
-    method: "email",
+    method: challenge.method,
     maskedTarget: challenge.maskedTarget,
     expiryMinutes: challenge.expiryMinutes,
     message: challenge.message,
@@ -319,7 +293,7 @@ export async function registerAccount(ctx, rawInput) {
     requireOtp: true,
     challengeId: challenge.challengeId,
     challengeToken: challenge.challengeId,
-    method: "email",
+    method: challenge.method,
     maskedTarget: challenge.maskedTarget,
     expiryMinutes: challenge.expiryMinutes,
     message: challenge.message,
@@ -352,7 +326,7 @@ export async function forgotPasswordRequest(rawInput) {
     requireOtp: true,
     challengeId: challenge.challengeId,
     challengeToken: challenge.challengeId,
-    method: "email",
+    method: challenge.method,
     maskedTarget: challenge.maskedTarget,
     expiryMinutes: challenge.expiryMinutes,
     message: challenge.message,
@@ -415,17 +389,15 @@ export async function forgotPasswordReset(rawInput) {
     throw new HttpError(400, "Invalid reset token authorization.");
   }
 
-  const { updateUserPassword, inMemoryUsers } = await import("../db.js");
-  const updated = await updateUserPassword(payload.userId, input.newPassword);
+  let updated = await updateUserPassword(payload.userId, input.newPassword);
   if (!updated) {
     const user = await getUserByIdentifier(payload.identifier);
     if (!user) throw new HttpError(404, "User account not found.");
-    await updateUserPassword(user.id, input.newPassword);
+    updated = await updateUserPassword(user.id, input.newPassword);
   }
 
-  // Invalidate any other active sessions for this user
-  const dbUsers = Array.from(inMemoryUsers.values());
-  const targetUser = dbUsers.find(u => u.id === payload.userId);
+  // Invalidate any other active sessions for this user across both MySQL and in-memory stores
+  const targetUser = updated || await getUserById(payload.userId) || await getUserByIdentifier(payload.identifier);
   if (targetUser?.openId) {
     revokeAllUserSessions(targetUser.openId);
   }

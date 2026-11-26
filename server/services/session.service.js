@@ -2,10 +2,19 @@ import { sdk } from "../_core/sdk.js";
 import { COOKIE_NAME } from "../../shared/const.js";
 import { getSessionCookieOptions } from "../_core/cookies.js";
 
-// In-memory revoked token set: Set<tokenSignature>
+// In-memory revoked token set: Set<tokenSignature> (bounded to avoid unbounded growth)
+const MAX_REVOKED_SIGNATURES = 10_000;
 const revokedTokenSignatures = new Set();
 // Map<openId, Set<tokenSignature>> to track active user sessions for revocation upon password change
 const userActiveTokens = new Map();
+
+function addRevokedSignature(signature) {
+  if (revokedTokenSignatures.size >= MAX_REVOKED_SIGNATURES) {
+    const oldest = revokedTokenSignatures.values().next().value;
+    if (oldest) revokedTokenSignatures.delete(oldest);
+  }
+  revokedTokenSignatures.add(signature);
+}
 
 /**
  * Creates an authenticated session token for a user and binds it to HTTP-only cookie.
@@ -38,7 +47,7 @@ export async function createAuthenticatedSession(ctx, user, options = {}) {
 export function revokeSessionToken(token) {
   if (!token) return;
   const signature = token.slice(-32);
-  revokedTokenSignatures.add(signature);
+  addRevokedSignature(signature);
 }
 
 /**
@@ -62,7 +71,7 @@ export function revokeAllUserSessions(openId, exceptToken = null) {
   if (activeSigs) {
     for (const sig of activeSigs) {
       if (sig !== exceptSig) {
-        revokedTokenSignatures.add(sig);
+        addRevokedSignature(sig);
       }
     }
     if (exceptSig) {

@@ -293,26 +293,33 @@ router.get("/businesses", async (req, res) => {
 
 router.get("/businesses/:id", async (req, res) => {
   try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
     const { getAdminBusinessDetail } = await import("../services/adminPlatformService.js");
-    const detail = await getAdminBusinessDetail(Number(req.params.id));
+    const detail = await getAdminBusinessDetail(businessId);
     return sendData(res, detail);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 
 router.post("/businesses/:id/status", async (req, res) => {
   try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
+    const bodySchema = z.object({
+      status: z.enum(["active", "suspended"]),
+      reason: z.string().trim().max(500).optional().default(""),
+    });
+    const parsed = bodySchema.parse(req.body ?? {});
     const { setBusinessAccountStatus } = await import("../services/adminPlatformService.js");
     const result = await setBusinessAccountStatus(
       req.user.id,
-      Number(req.params.id),
-      req.body.status,
-      req.body.reason || ""
+      businessId,
+      parsed.status,
+      parsed.reason
     );
     return sendData(res, result);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 
@@ -321,7 +328,7 @@ router.get("/ocr/queue", async (req, res) => {
     const { getAdminOcrQueue } = await import("../services/adminPlatformService.js");
     const queue = await getAdminOcrQueue({
       status: req.query.status || "all",
-      limit: Number(req.query.limit) || 50,
+      limit: Math.min(200, Math.max(1, Number(req.query.limit) || 50)),
     });
     return sendData(res, queue);
   } catch (error) {
@@ -331,11 +338,12 @@ router.get("/ocr/queue", async (req, res) => {
 
 router.post("/ocr/retry/:id", async (req, res) => {
   try {
+    const documentId = z.coerce.number().int().positive().parse(req.params.id);
     const { retryOcrExtraction } = await import("../services/adminPlatformService.js");
-    const result = await retryOcrExtraction(req.user.id, Number(req.params.id));
+    const result = await retryOcrExtraction(req.user.id, documentId);
     return sendData(res, result);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 400);
   }
 });
 

@@ -157,8 +157,14 @@ const fetchWithBackoff = async (url, init) => {
 
   for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
     try {
-      const response = await fetch(url, init);
-      if (response.ok || attempt === RETRY_MAX_RETRIES) {
+      const response = await fetch(url, {
+        ...init,
+        signal: init?.signal ?? AbortSignal.timeout(30_000),
+      });
+      // Do not retry non-rate-limit 4xx client/validation/auth errors.
+      const isNonRetryableClientError =
+        response.status >= 400 && response.status < 500 && response.status !== 429;
+      if (response.ok || isNonRetryableClientError || attempt === RETRY_MAX_RETRIES) {
         return response;
       }
 
@@ -243,10 +249,14 @@ export async function invokeLLM(params) {
         };
       }
 
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey.trim()}`;
-      const response = await fetch(geminiUrl, {
+      const geminiModel = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
+      const response = await fetchWithBackoff(geminiUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": geminiKey.trim(),
+        },
         body: JSON.stringify(geminiPayload),
       });
 
@@ -257,7 +267,7 @@ export async function invokeLLM(params) {
           return {
             id: data.responseId || `gemini-${Date.now()}`,
             created: Math.floor(Date.now() / 1000),
-            model: data.modelVersion || "gemini-3.5-flash-lite",
+            model: data.modelVersion || geminiModel,
             choices: [
               {
                 index: 0,

@@ -100,9 +100,9 @@ export default function CaSuite() {
     const gstnFilingQuery = useQuery({ queryKey: ["caEngine", "gstnFilingJson", activeBiz?.id, activeBiz?.gstin], queryFn: () => api.caEngine.gstnFilingJson({ businessId: activeBiz?.id, gstin: activeBiz?.gstin || undefined }), enabled: !!activeBiz?.id });
     const schedule3Query = useQuery({ queryKey: ["caEngine", "schedule3Financials", activeBiz?.id], queryFn: () => api.caEngine.schedule3Financials({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id });
     const form3CdQuery = useQuery({ queryKey: ["caEngine", "form3CdTaxAudit"], queryFn: () => api.caEngine.form3CdTaxAudit() });
-    const auditWorkspaceQuery = useQuery({ queryKey: ["caEngine", "auditWorkspace", activeBiz?.id], queryFn: () => api.caEngine.auditWorkspace({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id });
-    const booksCleanupQuery = useQuery({ queryKey: ["caEngine", "booksCleanup", activeBiz?.id], queryFn: () => api.caEngine.booksCleanup({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id });
-    const rocComplianceQuery = useQuery({ queryKey: ["caEngine", "rocCompliance", activeBiz?.id], queryFn: () => api.caEngine.rocCompliance({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id });
+    const auditWorkspaceQuery = useQuery({ queryKey: ["caEngine", "auditWorkspace", activeBiz?.id], queryFn: () => api.caEngine.auditWorkspace({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id && activeTab === "audit-prep" });
+    const booksCleanupQuery = useQuery({ queryKey: ["caEngine", "booksCleanup", activeBiz?.id], queryFn: () => api.caEngine.booksCleanup({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id && activeTab === "books-cleanup" });
+    const rocComplianceQuery = useQuery({ queryKey: ["caEngine", "rocCompliance", activeBiz?.id], queryFn: () => api.caEngine.rocCompliance({ businessId: activeBiz?.id }), enabled: !!activeBiz?.id && activeTab === "roc-compliance" });
     // Mutations
     const noticeMutation = useMutation({
       mutationFn: (body) => api.caEngine.draftNoticeDefense(body),

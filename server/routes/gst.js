@@ -15,7 +15,7 @@ const router = Router();
 router.use(requireUser);
 
 const gstLineItemUpdateSchema = z.object({
-  businessId: z.number().int().optional().default(1),
+  businessId: z.number().int().positive().optional(),
   period: z.string().optional(),
   id: z.string(),
   taxableValue: z.number().optional(),
@@ -28,7 +28,11 @@ const gstLineItemUpdateSchema = z.object({
 });
 
 function parseWorkbenchParams(req) {
-  const businessId = req.query.businessId ? parseInt(req.query.businessId, 10) : (req.body?.businessId ?? 1);
+  const rawBiz = req.query.businessId ?? req.body?.businessId;
+  let businessId;
+  if (rawBiz !== undefined && rawBiz !== null && rawBiz !== "") {
+    businessId = Number(rawBiz);
+  }
   const period = req.query.period || req.body?.period;
   return { businessId, period };
 }

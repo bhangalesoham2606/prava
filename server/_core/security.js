@@ -223,3 +223,58 @@ export function resolveTrustedOrigins(env = process.env) {
     .map(value => value.trim())
     .filter(Boolean);
 }
+
+/**
+ * Shared in-memory login attempt tracker with bounded size and automatic
+ * expiry cleanup, used across auth controllers to prevent brute-force attempts.
+ */
+export function createAttemptTracker({ maxAttempts = 5, windowMs = 15 * 60 * 1000, maxEntries = 5000 } = {}) {
+  const attempts = new Map();
+
+  function clientKey(req) {
+    return req?.ip ?? req?.socket?.remoteAddress ?? "unknown";
+  }
+
+  function pruneExpired(now) {
+    for (const [k, state] of attempts) {
+      if (now - state.startedAt >= windowMs) {
+        attempts.delete(k);
+      }
+    }
+  }
+
+  function canAttempt(req) {
+    const key = clientKey(req);
+    const state = attempts.get(key);
+    if (!state) return true;
+    if (Date.now() - state.startedAt >= windowMs) {
+      attempts.delete(key);
+      return true;
+    }
+    return state.count < maxAttempts;
+  }
+
+  function recordFailure(req) {
+    const key = clientKey(req);
+    const now = Date.now();
+    if (attempts.size >= maxEntries) {
+      pruneExpired(now);
+      if (attempts.size >= maxEntries && !attempts.has(key)) {
+        const oldestKey = attempts.keys().next().value;
+        if (oldestKey !== undefined) attempts.delete(oldestKey);
+      }
+    }
+    const current = attempts.get(key);
+    if (!current || now - current.startedAt >= windowMs) {
+      attempts.set(key, { count: 1, startedAt: now });
+      return;
+    }
+    attempts.set(key, { ...current, count: current.count + 1 });
+  }
+
+  function clear(req) {
+    attempts.delete(clientKey(req));
+  }
+
+  return { canAttempt, recordFailure, clear };
+}

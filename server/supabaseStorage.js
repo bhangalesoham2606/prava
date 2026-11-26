@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -203,7 +204,7 @@ export async function uploadToSupabase(relKey, data, contentType = "application/
   const { bucket, isConfigured } = getSupabaseConfig();
   const client = getSupabaseClient();
   const normalizedKey = relKey.replace(/^\/+/, "");
-  const hash = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+  const hash = randomUUID().replace(/-/g, "").slice(0, 8);
   const dotIndex = normalizedKey.lastIndexOf(".");
   const uniqueKey =
     dotIndex === -1

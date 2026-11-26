@@ -15,14 +15,13 @@ import {
   saveDbStateToDisk,
 } from "./db.js";
 import { verifyAdministratorPassword } from "./adminSecurity.js";
+import { createAttemptTracker } from "./_core/security.js";
 import { getSessionCookieOptions } from "./_core/cookies.js";
 import { sdk } from "./_core/sdk.js";
 import { sendOtp, verifyOtpCode } from "./otpService.js";
 
 const LOCAL_ADMIN_EMAIL = "omambole2007@gmail.com";
-const MAX_ATTEMPTS = 10;
-const WINDOW_MS = 15 * 60 * 1000;
-const attempts = new Map();
+const loginAttempts = createAttemptTracker({ maxAttempts: 10, windowMs: 15 * 60 * 1000 });
 
 export const adminLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -51,32 +50,8 @@ export const otpVerifySchema = z.object({
   name: z.string().optional(),
 });
 
-function clientKey(req) {
-  return req?.ip ?? req?.socket?.remoteAddress ?? "unknown";
-}
-
-function canAttempt(key) {
-  const state = attempts.get(key);
-  if (!state) return true;
-  if (Date.now() - state.startedAt >= WINDOW_MS) {
-    attempts.delete(key);
-    return true;
-  }
-  return state.count < MAX_ATTEMPTS;
-}
-
-function recordFailure(key) {
-  const current = attempts.get(key);
-  if (!current || Date.now() - current.startedAt >= WINDOW_MS) {
-    attempts.set(key, { count: 1, startedAt: Date.now() });
-    return;
-  }
-  attempts.set(key, { ...current, count: current.count + 1 });
-}
-
 export async function signInLocalAdministrator(ctx, input) {
-  const key = clientKey(ctx.req);
-  if (!canAttempt(key)) {
+  if (!loginAttempts.canAttempt(ctx.req)) {
     throw new HttpError(429, "Too many sign-in attempts. Please wait before trying again.");
   }
 
@@ -85,11 +60,11 @@ export async function signInLocalAdministrator(ctx, input) {
   const credentialsAreValid = user ? await verifyAdministratorPassword(user.id, user.email, input.password) : false;
 
   if (!credentialsAreValid || !user || user.role !== "admin") {
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid administrator email or password.");
   }
 
-  attempts.delete(key);
+  loginAttempts.clear(ctx.req);
   const db = await getDb();
   if (db) {
     try {
@@ -114,8 +89,7 @@ export async function signInLocalAdministrator(ctx, input) {
 }
 
 export async function signInUnified(ctx, input) {
-  const key = clientKey(ctx.req);
-  if (!canAttempt(key)) {
+  if (!loginAttempts.canAttempt(ctx.req)) {
     throw new HttpError(429, "Too many sign-in attempts. Please wait before trying again.");
   }
 
@@ -131,11 +105,11 @@ export async function signInUnified(ctx, input) {
     const user = await getUserByEmail(normalizedEmail);
     const isValid = await verifyAdministratorPassword(user?.id || 1, normalizedEmail, input.password);
     if (!isValid) {
-      recordFailure(key);
+      loginAttempts.recordFailure(ctx.req);
       throw new HttpError(401, "Invalid administrator password.");
     }
 
-    attempts.delete(key);
+    loginAttempts.clear(ctx.req);
     const token = await sdk.createSessionToken(user?.openId || "admin-omambole-openid", {
       expiresInMs: 8 * 60 * 60 * 1000,
       name: "Om Ambole (Super Admin)",
@@ -151,7 +125,7 @@ export async function signInUnified(ctx, input) {
 
   // 2. Explicit Registration flow
   if (input.isRegistration) {
-    attempts.delete(key);
+    loginAttempts.clear(ctx.req);
     const isEmail = raw.includes("@");
     let newUser;
     try {
@@ -189,7 +163,7 @@ export async function signInUnified(ctx, input) {
   if (!user) {
     // If companyName was passed (register new business in single step)
     if (input.companyName) {
-      attempts.delete(key);
+      loginAttempts.clear(ctx.req);
       const isEmail = raw.includes("@");
       const created = await registerUser({
         name: input.name || input.companyName,
@@ -218,7 +192,7 @@ export async function signInUnified(ctx, input) {
       };
     }
 
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
   }
 
@@ -226,7 +200,7 @@ export async function signInUnified(ctx, input) {
   if (user.passwordHash && user.passwordSalt) {
     const isValid = verifyPassword(input.password, user.passwordHash, user.passwordSalt);
     if (!isValid) {
-      recordFailure(key);
+      loginAttempts.recordFailure(ctx.req);
       throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
     }
   } else if (process.env.NODE_ENV === "test" || process.env.VITEST) {
@@ -237,11 +211,11 @@ export async function signInUnified(ctx, input) {
     user.updatedAt = new Date();
     saveDbStateToDisk();
   } else {
-    recordFailure(key);
+    loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
   }
 
-  attempts.delete(key);
+  loginAttempts.clear(ctx.req);
   const displayName = input.companyName?.trim() || user.name || (user.email ? user.email.split("@")[0] : "Business User");
   user.name = displayName;
   user.lastSignedIn = new Date();
@@ -271,15 +245,14 @@ export async function requestOtp(input) {
 }
 
 export async function signInWithOtp(ctx, input) {
-  const key = clientKey(ctx.req);
-  if (!canAttempt(key)) {
+  if (!loginAttempts.canAttempt(ctx.req)) {
     throw new HttpError(429, "Too many sign-in attempts. Please wait before trying again.");
   }
 
   const { identifier, code, companyName, name } = otpVerifySchema.parse(input);
   const verified = await verifyOtpCode({ identifier, code });
 
-  attempts.delete(key);
+  loginAttempts.clear(ctx.req);
   let user = await getUserByIdentifier(identifier);
 
   if (!user) {

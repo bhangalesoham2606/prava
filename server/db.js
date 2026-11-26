@@ -465,7 +465,14 @@ export async function getUserByEmail(email, { autoCreate = false } = {}) {
 export async function getBusinessesForUser(userId) {
   const db = await getDb();
   if (!db) {
-    const list = inMemoryBusinesses.filter(b => b.ownerUserId === userId);
+    const memberBizIds = new Set(
+      inMemoryBusinessMembers
+        .filter(m => Number(m.userId) === Number(userId) && m.status !== "removed" && m.status !== "revoked")
+        .map(m => Number(m.businessId))
+    );
+    const list = inMemoryBusinesses.filter(
+      b => Number(b.ownerUserId) === Number(userId) || memberBizIds.has(Number(b.id))
+    );
     if (list.length > 0) return list;
     const user = Array.from(inMemoryUsers.values()).find(u => u.id === userId);
     if (user && user.name && user.name.toLowerCase() !== "business user") {
@@ -479,7 +486,7 @@ export async function getBusinessesForUser(userId) {
       }
     }
     if (userId === 1 || userId === 2) return inMemoryBusinesses;
-    return inMemoryBusinesses.filter(b => b.ownerUserId === userId);
+    return list;
   }
   return db
     .select({
@@ -517,10 +524,18 @@ export async function getBusinessForUser(businessId, userId) {
   const targetId = Number(businessId);
   const db = await getDb();
   if (!db) {
-    const biz = inMemoryBusinesses.find(b => b.id === targetId);
+    const biz = inMemoryBusinesses.find(b => Number(b.id) === targetId);
     if (!biz) return null;
-    if (userId === undefined || userId === null || biz.ownerUserId === userId || (biz.id === 1 && (userId === 1 || userId === 2))) {
-      return biz;
+    if (userId === undefined || userId === null) return null;
+    const isOwner = biz.ownerUserId != null && Number(biz.ownerUserId) === Number(userId);
+    const membership = inMemoryBusinessMembers.find(m =>
+      Number(m.businessId) === targetId &&
+      Number(m.userId) === Number(userId) &&
+      m.status !== "removed" &&
+      m.status !== "revoked"
+    );
+    if (isOwner || membership || (biz.id === 1 && (userId === 1 || userId === 2))) {
+      return membership ? { ...biz, membershipRole: membership.role || "member" } : biz;
     }
     return null;
   }
@@ -611,11 +626,14 @@ export async function updateBusinessOnboarding(
   const targetId = Number(input.businessId);
   const db = await getDb();
   if (!db) {
-    const target = inMemoryBusinesses.find(b => b.id === targetId && (b.ownerUserId === userId || userId === 1)) ?? inMemoryBusinesses.find(b => b.id === targetId) ?? inMemoryBusinesses[0];
-    if (target) {
-      Object.assign(target, { ...input, onboardingStep: input.complete ? 3 : 2, onboardingCompletedAt: input.complete ? new Date() : null, updatedAt: new Date() });
-      saveDbStateToDisk();
+    const permitted = await getBusinessForUser(targetId, userId);
+    if (!permitted || !["owner", "admin"].includes(permitted.membershipRole || "owner")) {
+      throw new Error("You do not have permission to update this workspace.");
     }
+    const target = inMemoryBusinesses.find(b => Number(b.id) === targetId);
+    if (!target) throw new Error("Workspace not found.");
+    Object.assign(target, { ...input, onboardingStep: input.complete ? 3 : 2, onboardingCompletedAt: input.complete ? new Date() : null, updatedAt: new Date() });
+    saveDbStateToDisk();
     return target;
   }
   const permitted = await getBusinessForUser(targetId, userId);
@@ -645,11 +663,14 @@ export async function updateBusinessProfile(
   updateData.updatedAt = new Date();
   const db = await getDb();
   if (!db) {
-    const target = inMemoryBusinesses.find(b => b.id === targetId && (b.ownerUserId === userId || userId === 1)) ?? inMemoryBusinesses.find(b => b.id === targetId) ?? inMemoryBusinesses[0];
-    if (target) {
-      Object.assign(target, updateData);
-      saveDbStateToDisk();
+    const permitted = await getBusinessForUser(targetId, userId);
+    if (!permitted || !["owner", "admin"].includes(permitted.membershipRole || "owner")) {
+      throw new Error("You do not have permission to update this workspace.");
     }
+    const target = inMemoryBusinesses.find(b => Number(b.id) === targetId);
+    if (!target) throw new Error("Workspace not found.");
+    Object.assign(target, updateData);
+    saveDbStateToDisk();
     return target;
   }
   const permitted = await getBusinessForUser(targetId, userId);
@@ -664,8 +685,9 @@ export async function updateBusinessProfile(
 
 export async function getLatestFinancialSummaryForUser(userId, businessId) {
   const db = await getDb();
-  const currentBiz = inMemoryBusinesses.find(b => b.id === businessId) ?? inMemoryBusinesses[0];
   if (!db) {
+    const currentBiz = await getBusinessForUser(businessId, userId);
+    if (!currentBiz) return undefined;
     const { inMemoryAccountingEntries, inMemoryDocuments } = await import("./operations.js");
     const { buildAccountsReceivable, buildAccountsPayable } = await import("./arApEngine.js");
 

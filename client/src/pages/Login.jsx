@@ -336,6 +336,8 @@ export default function Login() {
   // Initialize Google Identity Services (GIS) One-Tap and Button
   useEffect(() => {
     let isMounted = true;
+    let intervalId = null;
+    let timeoutId = null;
     api.auth.googleConfig().then((cfg) => {
       if (!isMounted || !cfg?.configured || !cfg?.clientId) return;
 
@@ -388,15 +390,25 @@ export default function Login() {
       };
 
       if (!renderGis()) {
-        const interval = setInterval(() => {
-          if (renderGis()) clearInterval(interval);
+        intervalId = setInterval(() => {
+          if (renderGis()) {
+            clearInterval(intervalId);
+            intervalId = null;
+          }
         }, 300);
-        setTimeout(() => clearInterval(interval), 5000);
+        timeoutId = setTimeout(() => {
+          if (intervalId) {
+            clearInterval(intervalId);
+            intervalId = null;
+          }
+        }, 5000);
       }
     }).catch(() => {});
 
     return () => {
       isMounted = false;
+      if (intervalId) clearInterval(intervalId);
+      if (timeoutId) clearTimeout(timeoutId);
     };
   }, [mode, loginStep]);
 
