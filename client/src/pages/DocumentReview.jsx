@@ -100,7 +100,7 @@ export default function DocumentReview() {
       sgst: rupeeText(extraction.sgstMinor),
       igst: rupeeText(extraction.igstMinor),
       total: rupeeText(extraction.totalMinor),
-      placeOfSupply: extraction.placeOfSupply ?? "27-Maharashtra",
+      placeOfSupply: extraction.placeOfSupply ?? "",
       invoiceType:
         extraction.invoiceType === "sales" || extraction.invoiceType === "purchase"
           ? extraction.invoiceType
@@ -241,10 +241,44 @@ export default function DocumentReview() {
     });
   const returnPath = document.taskId ? `/tasks/${document.taskId}` : "/documents";
 
+  const confidenceKeyMap = {
+    vendorName: "supplierName",
+    gstin: "supplierGstin",
+    buyerName: "customerName",
+    buyerGstin: "customerGstin",
+    invoiceNumber: "documentNumber",
+    invoiceDate: "documentDate",
+    total: "grandTotal",
+    placeOfSupply: "placeOfSupply",
+    taxableValue: "taxableValue",
+    cgst: "cgst",
+    sgst: "sgst",
+    igst: "igst",
+  };
+
+  const confidenceMap = parsedExtractedData?.fieldConfidence?.fields
+    || parsedExtractedData?.fieldConfidence
+    || null;
+
   const getFieldConfidence = (key) => {
-    if (!parsedExtractedData?.fieldConfidence) return null;
-    const mapKey = key === "gstin" ? "vendorGstin" : key === "total" ? "totalAmount" : key;
-    return parsedExtractedData.fieldConfidence[mapKey] || null;
+    if (!confidenceMap) return null;
+    const mapKey = confidenceKeyMap[key] || key;
+    const entry = confidenceMap[mapKey];
+    if (!entry) return null;
+    // Legacy records used a different shape (no nested `fields`).
+    const confidence = entry.confidence || (entry.verified ? "high" : "medium");
+    return { ...entry, confidence };
+  };
+
+  const validationChecks = Array.isArray(parsedExtractedData?.validation?.checks)
+    ? parsedExtractedData.validation.checks
+    : [];
+
+  const confidenceLabels = {
+    high: "Supported",
+    medium: "Check",
+    low: "Uncertain",
+    missing: "Missing",
   };
 
   const getFieldIssue = (key) => {
@@ -304,16 +338,15 @@ export default function DocumentReview() {
             {confidence && (
               <span
                 className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-medium border ${
-                  confidence.confidence === "high" && confidence.verified
+                  confidence.confidence === "high"
                     ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                     : confidence.confidence === "medium"
                     ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
                     : "bg-red-500/10 text-red-400 border-red-500/30"
                 }`}
+                title={confidence.note || ""}
               >
-                {confidence.confidence === "high" && confidence.verified
-                  ? "Verified"
-                  : `${confidence.confidence.toUpperCase()}`}
+                {confidenceLabels[confidence.confidence] || confidence.confidence.toUpperCase()}
               </span>
             )}
             {issue && (
@@ -329,7 +362,11 @@ export default function DocumentReview() {
           value={draft[key]}
           onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
           className={`border-border bg-background text-xs text-foreground shadow-sm ${
-            issue ? "border-amber-500/50 ring-1 ring-amber-500/30" : ""
+            issue || confidence?.confidence === "low"
+              ? "border-amber-500/50 ring-1 ring-amber-500/30"
+              : confidence?.confidence === "missing"
+                ? "border-red-500/40"
+                : ""
           }`}
         />
       </div>
@@ -422,7 +459,10 @@ export default function DocumentReview() {
                   {document.status.replaceAll("_", " ")}
                 </span>
                 <span className="rounded-full bg-blue-500/10 text-blue-400 border border-purple-500/25 px-2 py-0.5 text-[10px] font-mono font-bold">
-                  {extraction.model || "qwen2.5vl:7b"}
+                  {extraction.model || "engine not recorded"}
+                </span>
+                <span className="rounded-full bg-slate-500/10 text-slate-300 border border-border px-2 py-0.5 text-[10px] font-mono font-bold uppercase">
+                  {(parsedExtractedData?.documentType || document.documentType || "other").replaceAll("_", " ")}
                 </span>
               </div>
               <h1 className="font-['Playfair_Display',Georgia,serif] text-xl font-bold tracking-tight text-foreground truncate max-w-lg">
@@ -557,7 +597,13 @@ export default function DocumentReview() {
                 <p className="mt-1 font-mono text-sm font-bold text-foreground">{document.status.replaceAll("_", " ")}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Extraction confidence:{" "}
-                  {extraction.confidenceBps ? `${(extraction.confidenceBps / 100).toFixed(0)}%` : "98% (High Precision)"}
+                  {extraction.confidenceBps ? `${(extraction.confidenceBps / 100).toFixed(0)}%` : "not scored"}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Verification:{" "}
+                  <span className="font-mono font-semibold text-foreground">
+                    {(parsedExtractedData?.verification?.status || "unverified").replaceAll("_", " ")}
+                  </span>
                 </p>
               </div>
 
@@ -576,6 +622,39 @@ export default function DocumentReview() {
                       <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
                       No automated exceptions recorded. You may review and verify source fields.
                     </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                  Financial Checks ({validationChecks.filter(c => c.status === "pass").length}/{validationChecks.length} passed)
+                </p>
+                <div className="mt-3 space-y-1.5">
+                  {validationChecks.length ? (
+                    validationChecks.map((check) => (
+                      <div
+                        key={check.key}
+                        className={`flex items-start gap-2 rounded-lg border p-2 text-[11px] leading-4 ${
+                          check.status === "pass"
+                            ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400"
+                            : check.status === "fail"
+                              ? "border-red-500/25 bg-red-500/5 text-red-600 dark:text-red-400"
+                              : "border-border bg-muted/30 text-muted-foreground"
+                        }`}
+                      >
+                        {check.status === "pass" ? (
+                          <CheckCircle2 className="mt-0.5 size-3 shrink-0" />
+                        ) : (
+                          <AlertCircle className="mt-0.5 size-3 shrink-0" />
+                        )}
+                        <span>{check.message}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      No financial checks were recorded for this extraction.
+                    </p>
                   )}
                 </div>
               </div>

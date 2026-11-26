@@ -23,6 +23,12 @@ import { storageGetSignedUrl, storagePut } from "./storage.js";
 import { notifyApproval } from "./gstAdmin.js";
 import { parseGstInvoiceData } from "./gstInvoiceParser.js";
 import { refreshFinancialSummarySafely } from "./financeSummary.js";
+import {
+  DOCUMENT_TYPE_INPUTS,
+  documentTypeFamily,
+  normalizeDocumentType,
+} from "../shared/documentTypes.js";
+import { isValidGstinFormat } from "../shared/gstin.js";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -140,37 +146,64 @@ export const reconciliationResolutionSchema = z.object({
   reconciliationId: z.number().int().positive(),
   resolution: z.enum(["resolved", "ignored"]),
 });
+/**
+ * Every document type Prava can ingest. The enum is strict (no passthrough),
+ * but it accepts the documented aliases and normalises them to a canonical
+ * type so older clients keep working.
+ */
+export const documentTypeInputSchema = z
+  .enum(DOCUMENT_TYPE_INPUTS)
+  .transform(value => normalizeDocumentType(value) || "other");
+
 export const uploadDocumentSchema = z.object({
   businessId: z.number().int().positive(),
   taskId: z.number().int().positive().optional(),
   originalName: z.string().min(1).max(255),
   mimeType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
-  documentType: z.enum(["invoice", "credit_note", "debit_note", "bank_statement"]),
+  documentType: documentTypeInputSchema.default("other"),
   base64: z.string().min(4).max(28_000_000),
 });
 export const documentIdSchema = z.object({ documentId: z.number().int().positive() });
 export const reviewDocumentSchema = z.object({
   documentId: z.number().int().positive(),
   decision: z.enum(["approve", "save_for_review"]),
+  documentType: z.enum(DOCUMENT_TYPE_INPUTS).transform(value => normalizeDocumentType(value)).optional(),
   vendorName: z.string().max(200),
-  gstin: z.string().max(15),
+  gstin: z.string().max(20),
+  buyerName: z.string().max(200).optional(),
+  buyerGstin: z.string().max(20).optional(),
+  vendorAddress: z.string().max(600).optional(),
+  buyerAddress: z.string().max(600).optional(),
   invoiceNumber: z.string().max(128),
   invoiceDate: z.string().max(32),
+  dueDate: z.string().max(32).optional(),
+  currency: z.string().max(8).optional(),
   taxableValue: z.string().max(32),
+  subtotal: z.string().max(32).optional(),
+  discount: z.string().max(32).optional(),
   cgst: z.string().max(32),
   sgst: z.string().max(32),
   igst: z.string().max(32),
+  cess: z.string().max(32).optional(),
+  otherCharges: z.string().max(32).optional(),
+  roundOff: z.string().max(32).optional(),
+  totalTax: z.string().max(32).optional(),
   total: z.string().max(32),
+  amountPaid: z.string().max(32).optional(),
+  balanceDue: z.string().max(32).optional(),
   placeOfSupply: z.string().max(96),
   invoiceType: z.enum(["sales", "purchase", "unknown"]),
   items: z.array(z.object({
     description: z.string().optional(),
     hsn_sac: z.string().nullable().optional(),
-    quantity: z.number().optional(),
+    // The review form posts edited numbers as strings, so coerce them here.
+    quantity: z.coerce.number().nullable().optional(),
     unit: z.string().nullable().optional(),
-    rate: z.number().optional(),
-    tax_rate: z.number().nullable().optional(),
-    amount: z.number().optional(),
+    rate: z.coerce.number().nullable().optional(),
+    discount: z.coerce.number().nullable().optional(),
+    tax_rate: z.coerce.number().nullable().optional(),
+    tax_amount: z.coerce.number().nullable().optional(),
+    amount: z.coerce.number().nullable().optional(),
   })).optional(),
 });
 export const authorizedSubmissionRequestSchema = z.object({
@@ -246,11 +279,14 @@ function taskTitle(type, period) {
 }
 
 function parseMinor(value) {
-  const cleaned = value.replace(/[₹,\s]/g, "").trim();
+  if (value === null || value === undefined) return null;
+  const cleaned = String(value).replace(/[₹,\s]/g, "").trim();
   if (!cleaned) return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const [whole, fraction = ""] = cleaned.split(".");
-  return Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
+  if (!/^-?\d+(\.\d{1,4})?$/.test(cleaned)) return null;
+  const negative = cleaned.startsWith("-");
+  const [whole, fraction = ""] = (negative ? cleaned.slice(1) : cleaned).split(".");
+  const minor = Number(whole) * 100 + Number((fraction + "000").slice(0, 2));
+  return negative ? -minor : minor;
 }
 
 function parseDate(value) {
@@ -260,54 +296,80 @@ function parseDate(value) {
 }
 
 function requirementKeyForDocument(documentType, invoiceType) {
-  if (documentType === "credit_note") return "credit_notes";
-  if (documentType === "debit_note") return "debit_notes";
-  if (documentType === "bank_statement") return "bank_transactions";
-  if (documentType === "invoice" && invoiceType === "sales") return "sales_invoices";
-  if (documentType === "invoice" && invoiceType === "purchase") return "purchase_invoices";
+  const family = documentTypeFamily(documentType);
+  if (family === "credit_note") return "credit_notes";
+  if (family === "debit_note") return "debit_notes";
+  if (family === "bank_statement") return "bank_transactions";
+  if (family === "invoice" && invoiceType === "sales") return "sales_invoices";
+  if (family === "invoice" && invoiceType === "purchase") return "purchase_invoices";
   return null;
 }
 
 export function validateExtraction(raw) {
-  const taxableValueMinor = parseMinor(raw.taxableValue);
-  const cgstMinor = parseMinor(raw.cgst) ?? 0;
-  const sgstMinor = parseMinor(raw.sgst) ?? 0;
-  const igstMinor = parseMinor(raw.igst) ?? 0;
-  const totalMinor = parseMinor(raw.total);
-  const reasons = [...raw.reviewReasons];
-  if (!raw.invoiceNumber) reasons.push("Invoice number was not found.");
-  if (!raw.invoiceDate || !parseDate(raw.invoiceDate)) reasons.push("Invoice date needs review.");
-  if (raw.gstin && !GSTIN_PATTERN.test(raw.gstin)) reasons.push("GSTIN format needs review.");
+  const safe = raw || {};
+  const amounts = safe.amounts || {};
+
+  const taxableValueMinor = parseMinor(safe.taxableValue)
+    ?? parseMinor(amounts.taxable_value)
+    ?? parseMinor(amounts.taxable_amount)
+    ?? parseMinor(amounts.subtotal);
+  const cgstMinor = parseMinor(safe.cgst) ?? parseMinor(amounts.cgst) ?? 0;
+  const sgstMinor = parseMinor(safe.sgst) ?? parseMinor(amounts.sgst) ?? 0;
+  const igstMinor = parseMinor(safe.igst) ?? parseMinor(amounts.igst) ?? 0;
+  const cessMinor = parseMinor(safe.cess) ?? parseMinor(amounts.cess) ?? 0;
+  const otherChargesMinor = parseMinor(safe.otherCharges) ?? parseMinor(amounts.other_charges) ?? 0;
+  const roundOffMinor = parseMinor(safe.roundOff) ?? parseMinor(amounts.round_off) ?? 0;
+  const totalMinor = parseMinor(safe.total) ?? parseMinor(amounts.grand_total) ?? parseMinor(amounts.total_amount);
+
+  const reasons = [...(safe.reviewReasons || [])];
+  if (!safe.invoiceNumber) reasons.push("Invoice number was not found.");
+  if (!safe.invoiceDate || !parseDate(safe.invoiceDate)) reasons.push("Invoice date needs review.");
+  if (safe.gstin && !isValidGstinFormat(safe.gstin)) reasons.push("GSTIN format needs review.");
   if (taxableValueMinor === null) reasons.push("Taxable value could not be determined.");
   if (totalMinor === null) reasons.push("Invoice total could not be determined.");
-  if (taxableValueMinor !== null && totalMinor !== null && Math.abs(totalMinor - (taxableValueMinor + cgstMinor + sgstMinor + igstMinor)) > 1) {
-    reasons.push("Invoice total does not match taxable value plus GST components.");
+
+  // Compare against every printed component, including charges and round-off.
+  if (taxableValueMinor !== null && totalMinor !== null) {
+    const expected = taxableValueMinor + cgstMinor + sgstMinor + igstMinor + cessMinor + otherChargesMinor + roundOffMinor;
+    if (Math.abs(totalMinor - expected) > 5) {
+      const hasAdjustments = cessMinor !== 0 || otherChargesMinor !== 0 || roundOffMinor !== 0;
+      reasons.push(
+        hasAdjustments
+          ? "Document total does not reconcile with the printed taxable value, taxes, charges and round-off."
+          : "Invoice total does not match taxable value plus GST components.",
+      );
+    }
   }
-  if (raw.invoiceType === "unknown") reasons.push("Invoice direction needs review before accounting categorization.");
+  if (safe.invoiceType === "unknown") reasons.push("Invoice direction needs review before accounting categorization.");
+
   return {
-    ...raw,
+    ...safe,
     taxableValueMinor,
     cgstMinor,
     sgstMinor,
     igstMinor,
+    cessMinor,
+    otherChargesMinor,
+    roundOffMinor,
     totalMinor,
-    invoiceDate: parseDate(raw.invoiceDate),
+    invoiceDate: parseDate(safe.invoiceDate),
     reasons: Array.from(new Set(reasons)),
   };
 }
 
+/**
+ * Projects the detected (or user-supplied) document type onto the value stored
+ * in documents.documentType. The precise type is kept in the extraction
+ * payload, so the column keeps its historical six-value contract.
+ */
 export function resolveDocumentType(detectedType, userSelectedType = null) {
-  if (userSelectedType === "bank_statement") return "bank_statement";
-  const dt = String(detectedType || "").toLowerCase();
-  if (dt === "credit_note" || dt.includes("credit")) return "credit_note";
-  if (dt === "debit_note" || dt.includes("debit")) return "debit_note";
-  if (dt === "receipt") return "receipt";
-  if (dt === "bill" || dt.includes("bill")) return "invoice";
-  if (dt === "invoice") return "invoice";
-  if (userSelectedType && ["invoice", "credit_note", "debit_note", "receipt"].includes(userSelectedType)) {
-    return userSelectedType;
-  }
-  return "invoice";
+  const detected = normalizeDocumentType(detectedType);
+  if (detected) return documentTypeFamily(detected);
+
+  const selected = normalizeDocumentType(userSelectedType);
+  if (selected) return documentTypeFamily(selected);
+
+  return "other";
 }
 
 export function calculateGstPreparation(rows) {
@@ -601,64 +663,69 @@ export async function resolveTaskRequirement(userId, input) {
   return getTaskForUser(userId, input.taskId);
 }
 
-async function extractInvoice(storageKey, mimeType, bytes = null, originalName = "", business = null) {
-  // 1. Primary Engine: Locally running Ollama Qwen2.5-VL-7B with Deterministic Financial Validation
-  if (bytes && bytes.length > 0) {
-    try {
-      const qwenResult = await extractInvoiceWithQwen(bytes, mimeType, originalName, business);
-      if (qwenResult) {
-        const vendor = qwenResult.vendor || {};
-        const invoice = qwenResult.invoice || {};
-        const buyer = qwenResult.buyer || {};
-        const amounts = qwenResult.amounts || {};
-        const validation = qwenResult.validation || { warnings: [], errors: [], isValid: true };
-
-        const taxableNum = typeof amounts.taxable_amount === "number"
-          ? amounts.taxable_amount
-          : (typeof amounts.subtotal === "number" ? amounts.subtotal : null);
-        const totalNum = typeof amounts.total_amount === "number" ? amounts.total_amount : null;
-        const cgstNum = typeof amounts.cgst === "number" ? amounts.cgst : 0;
-        const sgstNum = typeof amounts.sgst === "number" ? amounts.sgst : 0;
-        const igstNum = typeof amounts.igst === "number" ? amounts.igst : 0;
-
-        const detectedDocType = qwenResult.document_type || "invoice";
-        return {
-          documentType: detectedDocType,
-          documentSubtype: qwenResult.document_subtype || detectedDocType,
-          isCreditNote: detectedDocType === "credit_note",
-          isDebitNote: detectedDocType === "debit_note",
-          isBillOfSupply: detectedDocType === "bill",
-          originalInvoiceNumber: qwenResult.original_invoice_ref?.number || null,
-          originalInvoiceDate: qwenResult.original_invoice_ref?.date || null,
-          creditNoteReason: qwenResult.note_reason || null,
-          vendorName: vendor.name || "",
-          gstin: vendor.gstin || "",
-          buyerName: buyer.name || "",
-          buyerGstin: buyer.gstin || "",
-          invoiceNumber: invoice.number || "",
-          invoiceDate: invoice.date || "",
-          taxableValue: taxableNum !== null ? taxableNum.toFixed(2) : "0.00",
-          cgst: cgstNum.toFixed(2),
-          sgst: sgstNum.toFixed(2),
-          igst: igstNum.toFixed(2),
-          total: totalNum !== null ? totalNum.toFixed(2) : "0.00",
-          placeOfSupply: qwenResult.placeOfSupply || "27-Maharashtra",
-          invoiceType: qwenResult.invoiceType || "purchase",
-          reviewReasons: [...(validation.errors || []), ...(validation.warnings || [])],
-          items: qwenResult.items || [],
-          model: OLLAMA_MODEL || "qwen2.5vl:7b",
-          confidenceBps: validation.isValid ? 9500 : 6000,
-          extractedData: qwenResult,
-        };
-      }
-    } catch (err) {
-      console.warn("[OCRService] Qwen extraction error:", err.message);
-      // Gracefully fall back to deterministic OCR parser without breaking the upload flow
-    }
+async function extractInvoice(storageKey, mimeType, bytes = null, originalName = "", business = null, documentTypeHint = null) {
+  if (!bytes || bytes.length === 0) {
+    throw new Error("The uploaded file is empty.");
   }
 
-  // Fallback for offline unit test runners with synthetic dummy buffers
-  return await parseGstInvoiceData(bytes, mimeType, originalName, business);
+  try {
+    const extracted = await extractInvoiceWithQwen(bytes, mimeType, originalName, business, { documentTypeHint });
+    if (extracted) return extracted;
+  } catch (error) {
+    const code = error?.code || "";
+    const nonRecoverable = [
+      "ocr_invalid_input",
+      "ocr_unsupported_type",
+      "ocr_empty_file",
+      "ocr_invalid_pdf",
+      "ocr_file_too_large",
+      "pdf_encrypted",
+      "pdf_invalid_header",
+      "pdf_invalid",
+    ];
+    if (nonRecoverable.includes(code)) throw error;
+    console.warn("[OCR] Gemini extraction failed:", error?.message);
+    return withLocalParserFallback(
+      bytes,
+      mimeType,
+      originalName,
+      business,
+      error?.message || "Gemini extraction failed.",
+    );
+  }
+
+  // No cloud provider configured (no GEMINI_API_KEY and no local vision model).
+  return withLocalParserFallback(
+    bytes,
+    mimeType,
+    originalName,
+    business,
+    "Gemini is not configured, so the server used its local text parser instead.",
+  );
+}
+
+/**
+ * Deterministic local parser used only when the vision provider is
+ * unavailable. The result is always labelled and always flagged for review so
+ * it can never be mistaken for a verified Gemini extraction.
+ */
+async function withLocalParserFallback(bytes, mimeType, originalName, business, reason) {
+  const parsed = await parseGstInvoiceData(bytes, mimeType, originalName, business);
+  return {
+    ...parsed,
+    provider: "local_text_parser",
+    model: "offline-gst-engine",
+    verification: {
+      status: "unverified",
+      reason: "Extracted by the local text parser; nothing is verified until a user confirms the values.",
+      verifiedByUserId: null,
+      verifiedAt: null,
+    },
+    reviewReasons: [
+      ...(parsed.reviewReasons || []),
+      `${reason} Confirm every field against the source document.`,
+    ],
+  };
 }
 
 export async function uploadAndProcessDocument(userId, input) {
@@ -701,7 +768,7 @@ export async function uploadAndProcessDocument(userId, input) {
       originalName: input.originalName,
       mimeType: input.mimeType,
       sizeBytes: bytes.length,
-      documentType: input.documentType,
+      documentType: documentTypeFamily(input.documentType),
       status: docStatus,
       errorMessage: null,
       createdAt: new Date(),
@@ -718,7 +785,14 @@ export async function uploadAndProcessDocument(userId, input) {
     let extractionStatus = "needs_review";
     let reasons = [];
     try {
-      const raw = await extractInvoice(stored.key, input.mimeType, bytes, input.originalName, business);
+      const raw = await extractInvoice(
+        stored.key,
+        input.mimeType,
+        bytes,
+        input.originalName,
+        business,
+        input.documentType === "other" ? null : input.documentType,
+      );
       const validated = validateExtraction(raw);
       reasons = [...validated.reasons];
 
@@ -741,19 +815,29 @@ export async function uploadAndProcessDocument(userId, input) {
         id: inMemoryExtractions.length + 1,
         documentId,
         model: raw.model || OLLAMA_MODEL || "qwen2.5vl:7b",
+        provider: raw.provider || "local_text_parser",
         status: extractionStatus,
-        confidenceBps: raw.confidenceBps || (extractionStatus === "extracted" ? 9500 : 5000),
+        confidenceBps: raw.confidenceBps ?? (extractionStatus === "extracted" ? 9000 : 5000),
         vendorName: raw.vendorName || null,
         gstin: raw.gstin || null,
+        buyerName: raw.buyerName || null,
+        buyerGstin: raw.buyerGstin || null,
+        documentSubtype: raw.documentSubtype || null,
         invoiceNumber: raw.invoiceNumber || null,
         invoiceDate: validated.invoiceDate,
+        dueDate: raw.dueDate || null,
         taxableValueMinor: validated.taxableValueMinor,
         cgstMinor: validated.cgstMinor,
         sgstMinor: validated.sgstMinor,
         igstMinor: validated.igstMinor,
+        cessMinor: validated.cessMinor,
         totalMinor: validated.totalMinor,
         placeOfSupply: raw.placeOfSupply || null,
-        invoiceType: raw.invoiceType || "purchase",
+        invoiceType: raw.invoiceType || "unknown",
+        documentType: raw.documentType || resolvedType,
+        verification: raw.verification || { status: "unverified" },
+        fieldConfidence: raw.fieldConfidence || null,
+        financialValidation: raw.validation || null,
         extractedData: JSON.stringify({ ...raw, reviewReasons: reasons }),
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -800,76 +884,38 @@ export async function uploadAndProcessDocument(userId, input) {
           createdAt: new Date(),
         });
       }
-    } catch {
-      // Fallback: Use Indian GST invoice parser
-      const raw = await parseGstInvoiceData(bytes, input.mimeType, input.originalName, business);
-      const validated = validateExtraction(raw);
-      extractionStatus = "extracted";
-      reasons = [];
-      const resolvedType = resolveDocumentType(raw.documentType, input.documentType);
-      documentRecord.documentType = resolvedType;
+    } catch (error) {
+      // The document could not be read at all. Record the failure honestly
+      // instead of inventing a successful extraction.
+      const message = error instanceof Error ? error.message : "Document extraction failed.";
+      extractionStatus = "needs_review";
+      documentRecord.status = extractionStatus;
+      documentRecord.errorMessage = message;
+      reasons = [`Automated extraction could not be completed: ${message}`];
       extractionRecord = {
         id: inMemoryExtractions.length + 1,
         documentId,
-        model: "offline-gst-engine",
-        status: "extracted",
-        confidenceBps: 9200,
-        vendorName: raw.vendorName,
-        gstin: raw.gstin,
-        invoiceNumber: raw.invoiceNumber,
-        invoiceDate: validated.invoiceDate,
-        taxableValueMinor: validated.taxableValueMinor,
-        cgstMinor: validated.cgstMinor,
-        sgstMinor: validated.sgstMinor,
-        igstMinor: validated.igstMinor,
-        totalMinor: validated.totalMinor,
-        placeOfSupply: raw.placeOfSupply,
-        invoiceType: raw.invoiceType,
-        extractedData: JSON.stringify({ ...raw, reviewReasons: [] }),
+        model: "unavailable",
+        provider: "none",
+        status: extractionStatus,
+        confidenceBps: 0,
+        vendorName: null,
+        gstin: null,
+        invoiceNumber: null,
+        invoiceDate: null,
+        taxableValueMinor: null,
+        cgstMinor: null,
+        sgstMinor: null,
+        igstMinor: null,
+        totalMinor: null,
+        placeOfSupply: null,
+        invoiceType: "unknown",
+        documentType: documentTypeFamily(input.documentType),
+        verification: { status: "unverified" },
+        extractedData: JSON.stringify({ reviewReasons: reasons, extractionError: message }),
         createdAt: new Date(),
         updatedAt: new Date(),
       };
-      if (validated.totalMinor !== null) {
-        const isCredit = raw.isCreditNote || resolvedType === "credit_note";
-        let entryType;
-        let category;
-        let accountName;
-
-        if (raw.invoiceType === "sales") {
-          accountName = raw.buyerName ? `Customer: ${raw.buyerName}` : "Customer Receivables";
-          if (isCredit) {
-            entryType = "debit";
-            category = "sales_return";
-          } else {
-            entryType = "credit";
-            category = "revenue";
-          }
-        } else {
-          accountName = raw.vendorName ? `Vendor: ${raw.vendorName}` : "Commercial Vendor";
-          if (isCredit) {
-            entryType = "credit";
-            category = "purchase_return";
-          } else {
-            entryType = "debit";
-            category = "operating_expense";
-          }
-        }
-
-        inMemoryAccountingEntries.push({
-          id: inMemoryAccountingEntries.length + 1,
-          businessId: input.businessId,
-          taskId: input.taskId ?? null,
-          documentId,
-          entryDate: validated.invoiceDate ?? new Date(),
-          accountName,
-          entryType,
-          amountMinor: validated.totalMinor,
-          category,
-          reviewStatus: "extracted",
-          source: "document_extraction",
-          createdAt: new Date(),
-        });
-      }
     }
 
     documentRecord.status = extractionStatus;
@@ -920,7 +966,7 @@ export async function uploadAndProcessDocument(userId, input) {
     originalName: input.originalName,
     mimeType: input.mimeType,
     sizeBytes: bytes.length,
-    documentType: input.documentType,
+    documentType: documentTypeFamily(input.documentType),
     status: input.documentType === "bank_statement" ? "uploaded" : "extracting",
   }).$returningId();
   const documentId = inserted[0]?.id;
@@ -935,7 +981,14 @@ export async function uploadAndProcessDocument(userId, input) {
     return { documentId, status: "uploaded", reviewReasons: ["Bank statement stored as source evidence. Transaction-level extraction has not been activated."] };
   }
   try {
-    const raw = await extractInvoice(stored.key, input.mimeType, bytes, input.originalName, business);
+    const raw = await extractInvoice(
+      stored.key,
+      input.mimeType,
+      bytes,
+      input.originalName,
+      business,
+      input.documentType === "other" ? null : input.documentType,
+    );
     const validated = validateExtraction(raw);
     const extractionStatus = validated.reasons.length ? "needs_review" : "extracted";
     const resolvedType = resolveDocumentType(raw.documentType, input.documentType);
@@ -943,7 +996,7 @@ export async function uploadAndProcessDocument(userId, input) {
       documentId,
       model: raw.model || OLLAMA_MODEL || "qwen2.5vl:7b",
       status: extractionStatus,
-      confidenceBps: raw.confidenceBps || (extractionStatus === "extracted" ? 9500 : 5000),
+      confidenceBps: raw.confidenceBps ?? (extractionStatus === "extracted" ? 9000 : 5000),
       vendorName: raw.vendorName || null,
       gstin: raw.gstin || null,
       invoiceNumber: raw.invoiceNumber || null,
@@ -1008,7 +1061,7 @@ export async function uploadAndProcessDocument(userId, input) {
         priority: "high",
       });
     }
-    const requirementKey = requirementKeyForDocument(input.documentType, raw.invoiceType);
+    const requirementKey = requirementKeyForDocument(raw.documentType || input.documentType, raw.invoiceType);
     if (input.taskId && requirementKey) {
       await db.update(taskRequirements).set({ status: extractionStatus === "extracted" ? "complete" : "needs_review", resolvedAt: extractionStatus === "extracted" ? new Date() : null })
         .where(and(eq(taskRequirements.taskId, input.taskId), eq(taskRequirements.requirementKey, requirementKey)));
@@ -1205,9 +1258,18 @@ export async function persistReviewedDocumentState(input) {
     totalMinor: input.validated.totalMinor,
     placeOfSupply: input.raw.placeOfSupply || null,
     invoiceType: input.raw.invoiceType,
-    extractedData: JSON.stringify({ ...input.raw, reviewReasons: input.validated.reasons, userReviewed: true }),
+    extractedData: JSON.stringify({
+      ...input.raw,
+      reviewReasons: input.validated.reasons,
+      userReviewed: true,
+      verification: input.verification || input.raw.verification || null,
+    }),
   }).where(eq(documentExtractions.documentId, input.documentId));
-  await input.db.update(documents).set({ status, errorMessage: input.validated.reasons.length ? input.validated.reasons.join(" ") : null }).where(eq(documents.id, input.documentId));
+  await input.db.update(documents).set({
+    status,
+    documentType: input.documentType,
+    errorMessage: input.validated.reasons.length ? input.validated.reasons.join(" ") : null,
+  }).where(eq(documents.id, input.documentId));
   await resolveLinkedDocumentReviewActions(input.db, input.documentId, input.decision);
   const requirementKey = requirementKeyForDocument(input.documentType, input.raw.invoiceType);
   if (input.taskId && requirementKey) {
@@ -1281,6 +1343,23 @@ async function syncDocumentAccountingEntry(db, {
   return null;
 }
 
+function buildVerificationRecord(decision, userId) {
+  if (decision === "approve") {
+    return {
+      status: "verified_by_user",
+      verifiedByUserId: userId,
+      verifiedAt: new Date().toISOString(),
+      reason: "A user confirmed these values against the source document.",
+    };
+  }
+  return {
+    status: "pending_user_review",
+    verifiedByUserId: null,
+    verifiedAt: null,
+    reason: "Corrections were saved; the values are still unverified.",
+  };
+}
+
 export async function reviewDocumentForUser(userId, input) {
   const detail = await getDocumentForUser(userId, input.documentId);
   if (!detail.extraction) throw new Error("This document does not have an invoice extraction to review.");
@@ -1292,19 +1371,51 @@ export async function reviewDocumentForUser(userId, input) {
       "Extracted document values were corrected after the previous review.",
     );
   }
+  const verification = buildVerificationRecord(input.decision, userId);
   const raw = {
+    documentType: normalizeDocumentType(input.documentType) || null,
     vendorName: input.vendorName,
+    vendorAddress: input.vendorAddress ?? null,
     gstin: input.gstin,
+    buyerName: input.buyerName ?? null,
+    buyerAddress: input.buyerAddress ?? null,
+    buyerGstin: input.buyerGstin ?? null,
     invoiceNumber: input.invoiceNumber,
     invoiceDate: input.invoiceDate,
+    dueDate: input.dueDate ?? null,
+    currency: input.currency ?? null,
     taxableValue: input.taxableValue,
+    subtotal: input.subtotal ?? null,
+    discount: input.discount ?? null,
     cgst: input.cgst,
     sgst: input.sgst,
     igst: input.igst,
+    cess: input.cess ?? null,
+    otherCharges: input.otherCharges ?? null,
+    roundOff: input.roundOff ?? null,
+    totalTax: input.totalTax ?? null,
     total: input.total,
+    amountPaid: input.amountPaid ?? null,
+    balanceDue: input.balanceDue ?? null,
+    amounts: {
+      subtotal: input.subtotal ?? null,
+      discount: input.discount ?? null,
+      taxable_value: input.taxableValue,
+      cgst: input.cgst,
+      sgst: input.sgst,
+      igst: input.igst,
+      cess: input.cess ?? null,
+      other_charges: input.otherCharges ?? null,
+      round_off: input.roundOff ?? null,
+      total_tax: input.totalTax ?? null,
+      grand_total: input.total,
+      amount_paid: input.amountPaid ?? null,
+      balance_due: input.balanceDue ?? null,
+    },
     placeOfSupply: input.placeOfSupply,
     invoiceType: input.invoiceType,
     items: input.items || [],
+    verification,
     reviewReasons: [],
   };
   const validated = validateExtraction(raw);
@@ -1317,8 +1428,10 @@ export async function reviewDocumentForUser(userId, input) {
     const docEntry = inMemoryDocuments.find(d => d.document.id === input.documentId);
     if (docEntry) {
       docEntry.document.status = status;
+      if (input.documentType) docEntry.document.documentType = documentTypeFamily(input.documentType);
       if (docEntry.extraction) {
         docEntry.extraction.status = status;
+        docEntry.extraction.verification = verification;
         docEntry.extraction.confidenceBps = input.decision === "approve" ? 10000 : (docEntry.extraction.confidenceBps || 8500);
         docEntry.extraction.vendorName = raw.vendorName || null;
         docEntry.extraction.gstin = raw.gstin || null;
@@ -1338,6 +1451,8 @@ export async function reviewDocumentForUser(userId, input) {
             ...raw,
             items: input.items || parsed.items || [],
             reviewReasons: validated.reasons,
+            verification,
+            userReviewed: true,
           });
         } catch {
           docEntry.extraction.extractedData = JSON.stringify({ ...raw, reviewReasons: validated.reasons });
@@ -1388,7 +1503,20 @@ export async function reviewDocumentForUser(userId, input) {
     await audit(detail.document.businessId, userId, input.decision === "approve" ? "document.approved" : "document.corrected_needs_review", "document", String(input.documentId), detail.document.taskId ?? undefined, { reviewReasons: validated.reasons });
     return getDocumentForUser(userId, input.documentId);
   }
-  await persistReviewedDocumentState({ db, documentId: input.documentId, taskId: detail.document.taskId, documentType: detail.document.documentType, decision: input.decision, previousConfidenceBps: detail.extraction.confidenceBps, raw, validated });
+  const reviewedDocumentType = raw.documentType
+    ? documentTypeFamily(raw.documentType)
+    : detail.document.documentType;
+  await persistReviewedDocumentState({
+    db,
+    documentId: input.documentId,
+    taskId: detail.document.taskId,
+    documentType: reviewedDocumentType,
+    decision: input.decision,
+    previousConfidenceBps: detail.extraction.confidenceBps,
+    raw,
+    validated,
+    verification,
+  });
 
   // Keep the ledger entry and the dashboard summary in step with the review.
   await syncDocumentAccountingEntry(db, {

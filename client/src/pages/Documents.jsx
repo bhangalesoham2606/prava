@@ -82,7 +82,7 @@ export default function Documents() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [directionFilter, setDirectionFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [uploadDocType, setUploadDocType] = useState("invoice");
+  const [uploadDocType, setUploadDocType] = useState("auto");
   const [isDragging, setIsDragging] = useState(false);
   const [docToDelete, setDocToDelete] = useState(null);
 
@@ -105,10 +105,12 @@ export default function Documents() {
   const upload = useMutation({
     mutationFn: (body) => api.documents.upload(body),
     onSuccess: (result) => {
+      const reasons = Array.isArray(result.reviewReasons) ? result.reviewReasons : [];
       toast.success(
         result.status === "extracted"
-          ? "Document scanned and verified with 100% mathematical precision!"
-          : "Document uploaded and flagged for review."
+          ? "Document extracted. Review the extracted fields before approving."
+          : "Document uploaded and flagged for review.",
+        reasons.length ? { description: reasons.slice(0, 2).join(" "), duration: 9000 } : undefined,
       );
       docsQuery.refetch();
       queryClient.invalidateQueries({ queryKey: ["finance"] });
@@ -168,6 +170,7 @@ export default function Documents() {
   let totalGrossVolumeMinor = 0;
   let totalItcClaimableMinor = 0;
   let totalVerifiedCount = 0;
+  let reconciledCount = 0;
 
   for (const row of rawDocs) {
     const ext = row.extraction;
@@ -176,6 +179,12 @@ export default function Documents() {
       totalGrossVolumeMinor += ext.totalMinor || 0;
       if (ext.invoiceType === "purchase") {
         totalItcClaimableMinor += (ext.cgstMinor || 0) + (ext.sgstMinor || 0) + (ext.igstMinor || 0);
+      }
+      try {
+        const payload = typeof ext.extractedData === "string" ? JSON.parse(ext.extractedData) : ext.extractedData;
+        if (payload?.validation?.status === "balanced") reconciledCount += 1;
+      } catch {
+        // Stored payloads from older records may not be JSON; they simply do not count.
       }
     }
   }
@@ -371,15 +380,15 @@ export default function Documents() {
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition hover:border-blue-500/30">
             <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
             <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-xs font-medium">Mathematical Invariant</span>
+              <span className="text-xs font-medium">Reconciled Documents</span>
               <CheckCircle2 className="size-4 text-emerald-400" />
             </div>
             <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-400">
-              100%
+              {reconciledCount}/{rawDocs.length}
             </div>
             <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-              <span>Taxable + CGST + SGST = Total</span>
-              <span className="text-emerald-400 font-semibold">No Discrepancy</span>
+              <span>Taxable + Taxes + Round-off = Total</span>
+              <span className="text-slate-400 font-semibold">Per document checks</span>
             </div>
           </div>
         </div>
@@ -436,10 +445,17 @@ export default function Documents() {
                   onChange={(e) => setUploadDocType(e.target.value)}
                   className="rounded-full border border-white/[0.1] bg-[#0B0E14] px-3.5 py-2 text-xs font-semibold text-white shadow-sm outline-none cursor-pointer focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="invoice">Supplier / Sales Tax Invoice</option>
-                  <option value="receipt">Commercial Expense Bill</option>
-                  <option value="credit_note">Credit / Debit Note</option>
+                  <option value="auto">Detect automatically</option>
+                  <option value="invoice">Tax / Commercial Invoice</option>
+                  <option value="sales_invoice">Sales Invoice</option>
+                  <option value="purchase_invoice">Purchase Invoice</option>
+                  <option value="bill">Bill / Bill of Supply</option>
+                  <option value="utility_bill">Utility Bill</option>
+                  <option value="receipt">Retail Receipt</option>
+                  <option value="credit_note">Credit Note</option>
+                  <option value="debit_note">Debit Note</option>
                   <option value="bank_statement">Bank Account Statement</option>
+                  <option value="other">Other Financial Document</option>
                 </select>
               </div>
 
@@ -506,8 +522,11 @@ export default function Documents() {
               className="rounded-full border border-white/[0.08] bg-[#0B0E14] px-3.5 py-2 text-xs font-semibold text-slate-300 shadow-sm outline-none cursor-pointer hover:text-white"
             >
               <option value="all">All Document Types</option>
-              <option value="invoice">Tax Invoices</option>
-              <option value="receipt">Commercial Bills</option>
+              <option value="invoice">Invoices</option>
+              <option value="receipt">Receipts</option>
+              <option value="credit_note">Credit Notes</option>
+              <option value="debit_note">Debit Notes</option>
+              <option value="other">Other / Unclassified</option>
               <option value="bank_statement">Bank Statements</option>
             </select>
 
