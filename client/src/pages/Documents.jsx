@@ -365,7 +365,7 @@ export default function Documents() {
           </div>
         </div>
 
-        {ocrStatus && !ocrReady && (
+        {ocrStatus && ocrStatus.ok === false && ocrStatus.geminiAvailable === false && (
           <div className="flex flex-col gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-4 text-xs sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
@@ -375,6 +375,11 @@ export default function Documents() {
                 </p>
                 <p className="text-slate-200">{ocrStatus.message}</p>
                 {ocrStatus.hint && <p className="text-slate-400">{ocrStatus.hint}</p>}
+                {ocrStatus.localAvailable && (
+                  <p className="text-emerald-300">
+                    Local OCR is active: when Gemini is unavailable, documents are read with {ocrStatus.providerLabel} (PDF text layer + Tesseract) and flagged for review. No billing is required.
+                  </p>
+                )}
                 {ocrStatus.keyConfigured && (
                   <p className="font-mono text-[10px] text-slate-500">
                     key {ocrStatus.keyFingerprint} · model {ocrStatus.model}

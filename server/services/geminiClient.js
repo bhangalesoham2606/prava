@@ -57,6 +57,11 @@ export const OCR_ERROR_CODES = Object.freeze({
   EMPTY_RESPONSE: "ocr_empty_response",
   MALFORMED_RESPONSE: "ocr_malformed_response",
   PROVIDER_FAILED: "ocr_provider_failed",
+  // Local, no-billing providers (PDF text layer, Tesseract).
+  LOCAL_UNAVAILABLE: "ocr_local_unavailable",
+  LOCAL_NO_TEXT: "ocr_local_no_text",
+  LOCAL_OCR_FAILED: "ocr_local_failed",
+  PDF_RENDER_UNAVAILABLE: "ocr_pdf_render_unavailable",
 });
 
 /**
@@ -64,6 +69,21 @@ export const OCR_ERROR_CODES = Object.freeze({
  * so they fail immediately with the actionable reason.
  */
 export const OCR_CONFIGURATION_CODES = Object.freeze([
+  OCR_ERROR_CODES.KEY_MISSING,
+  OCR_ERROR_CODES.KEY_INVALID,
+  OCR_ERROR_CODES.KEY_RESTRICTED,
+  OCR_ERROR_CODES.BILLING_REQUIRED,
+  OCR_ERROR_CODES.API_DISABLED,
+  OCR_ERROR_CODES.PERMISSION_DENIED,
+  OCR_ERROR_CODES.MODEL_NOT_FOUND,
+]);
+
+/**
+ * Failures that will not fix themselves on a retry: the same key, project or
+ * model will be refused again. Callers stop calling Gemini until an operator
+ * acts, and fall back to the local OCR provider instead of hammering Google.
+ */
+export const OCR_PERMANENT_FAILURE_CODES = Object.freeze([
   OCR_ERROR_CODES.KEY_MISSING,
   OCR_ERROR_CODES.KEY_INVALID,
   OCR_ERROR_CODES.KEY_RESTRICTED,
@@ -609,6 +629,7 @@ export default {
   DEFAULT_GEMINI_MODEL,
   OCR_ERROR_CODES,
   OCR_CONFIGURATION_CODES,
+  OCR_PERMANENT_FAILURE_CODES,
   getGeminiSettings,
   isGeminiConfigured,
   assertGeminiConfigured,

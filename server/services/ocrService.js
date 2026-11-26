@@ -4,7 +4,10 @@ import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import { extractFinancialDocument } from "./documentExtraction.js";
-import { checkGeminiHealth, isGeminiConfigured } from "./geminiClient.js";
+import { OcrConfigurationError, checkGeminiHealth, isGeminiConfigured } from "./geminiClient.js";
+import { extractDocument, getGeminiBlock, getOcrPolicy } from "./ocrPipeline.js";
+import { isLocalOcrAvailable } from "./ocrProviders/localDocumentProvider.js";
+import { isPdfRasterAvailable } from "./ocrProviders/pdfRaster.js";
 import { validateFinancials } from "./financialValidation.js";
 import { classifyDocumentTypeFromText, normalizeDocumentType } from "../../shared/documentTypes.js";
 import { stateFromGstin } from "../../shared/gstStates.js";
@@ -33,23 +36,74 @@ export async function checkOllamaHealth(options = {}) {
   // explain a billing, disabled-API, restricted-key or unknown-model problem
   // instead of claiming Gemini is ready just because a string is set.
   const gemini = await checkGeminiHealth(options);
-  if (gemini.configured) {
-    return {
-      ok: gemini.ok,
-      status: gemini.status,
-      provider: "gemini_cloud",
-      model: gemini.model,
-      keyConfigured: true,
-      keyFingerprint: gemini.keyFingerprint,
-      code: gemini.code,
-      message: gemini.message,
-      hint: gemini.hint,
-      checkedAt: gemini.checkedAt,
-      cached: gemini.cached,
-      label: gemini.ok ? "Gemini Document AI" : "Gemini OCR unavailable",
-    };
-  }
+  const policy = getOcrPolicy(options.env || process.env);
 
+  // The local, no-billing path is always probed too: even when Google refuses
+  // generation, Prava must still be able to read a document.
+  const localOcrAvailable = await (options.isLocalOcrAvailable || isLocalOcrAvailable)();
+  const localPdfTextAvailable = await (options.isPdfRasterAvailable || isPdfRasterAvailable)();
+  const geminiAvailable = Boolean(gemini.configured && gemini.ok);
+  const localAvailable = Boolean(localOcrAvailable || localPdfTextAvailable);
+  // What an upload will actually use right now.
+  const activeProvider = geminiAvailable
+    ? "google_gemini"
+    : localOcrAvailable
+      ? "local_tesseract"
+      : localPdfTextAvailable
+        ? "local_pdf_text"
+        : "none";
+  const ok = policy === "gemini" ? geminiAvailable : geminiAvailable || localAvailable;
+  const block = getGeminiBlock();
+  const canRetry = !geminiAvailable && Boolean(gemini.code);
+
+  const localNote = localAvailable
+    ? "Local OCR (PDF text layer + Tesseract) will read the document instead, so uploads still work without billing."
+    : "No local OCR provider is installed, so uploads cannot be read until Gemini works.";
+
+  return {
+    ok,
+    status: geminiAvailable ? "ready" : localAvailable ? "degraded" : "unavailable",
+    provider: activeProvider,
+    providerLabel: geminiAvailable
+      ? "Google Gemini"
+      : localOcrAvailable
+        ? "Local Tesseract OCR"
+        : localPdfTextAvailable
+          ? "Local PDF text"
+          : "No OCR provider",
+    policy,
+    configured: Boolean(gemini.configured),
+    keyConfigured: Boolean(gemini.keyConfigured),
+    keyFingerprint: gemini.keyFingerprint || null,
+    model: gemini.model,
+    geminiAvailable,
+    geminiStatus: gemini.status,
+    localAvailable,
+    localOcrAvailable,
+    localPdfTextAvailable,
+    code: gemini.code,
+    message: geminiAvailable
+      ? gemini.message
+      : `${gemini.message} ${localAvailable ? localNote : ""}`.trim(),
+    hint: geminiAvailable ? null : gemini.hint,
+    canRetry,
+    geminiBlockedUntil: block.blocked ? new Date(block.expiresAtMs).toISOString() : null,
+    checkedAt: gemini.checkedAt,
+    cached: gemini.cached,
+    label: geminiAvailable ? "Gemini Document AI" : localAvailable ? "Local OCR active" : "OCR unavailable",
+  };
+}
+
+export async function checkLocalOcrHealth() {
+  const [tesseract, pdfText] = await Promise.all([isLocalOcrAvailable(), isPdfRasterAvailable()]);
+  return { localOcrAvailable: tesseract, localPdfTextAvailable: pdfText, available: tesseract || pdfText };
+}
+
+/**
+ * Optional, opt-in local vision model. Only used when OCR_PROVIDER=ollama;
+ * it requires a running Ollama install and is never part of the default path.
+ */
+export async function checkOllamaVisionHealth() {
   const cleanUrl = OLLAMA_BASE_URL.replace(/\/$/, "");
   try {
     const res = await fetch(`${cleanUrl}/api/tags`, { signal: AbortSignal.timeout(3000) });
@@ -351,18 +405,35 @@ export async function extractInvoiceWithGemini(bytes, mimeType, originalName = "
  * Main Service: Extracts invoice data using locally running Ollama Qwen2.5-VL-7B
  * or Cloud Gemini Vision, followed by deterministic financial validation in JavaScript.
  */
-export async function extractInvoiceWithQwen(bytes, mimeType, originalName = "", business = null) {
-  // Step 1: Prefer Gemini. The environment is re-read on every upload, so a
-  // corrected GEMINI_API_KEY takes effect on the next attempt without a restart.
-  // Provider failures are classified and thrown by the pipeline, never
-  // downgraded into a fabricated local result here.
-  if (isGeminiConfigured()) {
-    return await extractInvoiceWithGemini(bytes, mimeType, originalName, business);
+export async function extractInvoiceWithQwen(bytes, mimeType, originalName = "", business = null, options = {}) {
+  // Provider selection lives in the pipeline: Gemini when the project is
+  // entitled, otherwise the local PDF-text / Tesseract reader. A permanent 403
+  // is never retried on every upload.
+  if (getOcrPolicy() === "ollama") {
+    return await extractInvoiceWithOllama(bytes, mimeType, originalName, business);
   }
-  const health = await checkOllamaHealth();
+
+  return extractDocument({
+    bytes: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes || []),
+    mimeType,
+    originalName,
+    documentTypeHint: options.documentTypeHint ?? null,
+    business,
+    deps: options.deps || {},
+  });
+}
+
+/**
+ * Optional local vision model (Ollama). Off by default: only reachable with
+ * OCR_PROVIDER=ollama. Failing here is an explicit error, never a fake result.
+ */
+export async function extractInvoiceWithOllama(bytes, mimeType, originalName = "", business = null) {
+  const health = await checkOllamaVisionHealth();
   if (!health.ok) {
-    console.warn(`[OCRService] Ollama unavailable (${health.message}). Falling back to deterministic OCR parser.`);
-    return null;
+    throw new OcrConfigurationError(
+      `The local Ollama vision model is unavailable: ${health.message}`,
+      { code: "ocr_local_unavailable", hint: "Start Ollama and install the configured model, or set OCR_PROVIDER=auto." },
+    );
   }
 
   if (!bytes || bytes.length === 0) {
@@ -520,7 +591,10 @@ export default {
   OLLAMA_BASE_URL,
   OLLAMA_MODEL,
   checkOllamaHealth,
+  checkLocalOcrHealth,
+  checkOllamaVisionHealth,
   renderPdfToImages,
   validateFinancialCalculations,
   extractInvoiceWithQwen,
+  extractInvoiceWithOllama,
 };

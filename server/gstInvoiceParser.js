@@ -540,27 +540,25 @@ export async function extractDocumentText(buffer, mimeType, originalName = "") {
       }
     }
 
-    // If PDF text is not readable digital text (scanned PDF / image PDF), run Tesseract on rendered pages
+    // No text layer (scanned / photographed PDF): rasterise locally and OCR the
+    // pages. No Python, no pypdfium2 and no cloud call are involved.
     if (!text || !isReadableText(text)) {
       try {
-        const { renderPdfToImages } = await import("./services/ocrService.js");
-        const { default: Tesseract } = await import("tesseract.js");
-        const pageB64List = await renderPdfToImages(buffer, 3);
-        if (pageB64List && pageB64List.length > 0) {
-          let ocrAccum = "";
-          for (const b64 of pageB64List) {
-            const pageBuf = Buffer.from(b64, "base64");
-            const res = await Tesseract.recognize(pageBuf, "eng");
-            if (res && res.data && res.data.text) {
-              ocrAccum += "\n" + res.data.text;
-            }
-          }
-          if (ocrAccum.trim().length > 0) {
-            text = ocrAccum;
+        const { renderPdfPagesToPng } = await import("./services/ocrProviders/pdfRaster.js");
+        const { recogniseImage } = await import("./services/ocrProviders/tesseractProvider.js");
+        const renderedPages = await renderPdfPagesToPng(buffer, { maxPages: 3 });
+        let ocrAccum = "";
+        for (const page of renderedPages) {
+          const { text: pageText } = await recogniseImage(page.data);
+          if (pageText) {
+            ocrAccum += `\n${pageText}`;
           }
         }
+        if (ocrAccum.trim().length > 0) {
+          text = ocrAccum;
+        }
       } catch (ocrErr) {
-        console.warn("[GstParser] PDF OCR fallback note:", ocrErr.message);
+        console.warn("[GstParser] Local PDF OCR note:", ocrErr.message);
       }
     }
 
@@ -571,15 +569,15 @@ export async function extractDocumentText(buffer, mimeType, originalName = "") {
       }
     }
   } else if (["image/jpeg", "image/png", "image/webp"].includes(mimeType) || /\.(png|jpe?g|webp)$/i.test(originalName)) {
-    // Image buffer: Run Tesseract.js OCR
+    // Image buffer: local OCR with light preprocessing (upscale + greyscale).
     try {
-      const { default: Tesseract } = await import("tesseract.js");
-      const res = await Tesseract.recognize(buffer, "eng");
-      if (res && res.data && res.data.text) {
-        text = res.data.text;
+      const { recogniseImage } = await import("./services/ocrProviders/tesseractProvider.js");
+      const { text: recognised } = await recogniseImage(buffer);
+      if (recognised) {
+        text = recognised;
       }
     } catch (err) {
-      console.warn("[GstParser] Image Tesseract OCR note:", err.message);
+      console.warn("[GstParser] Local image OCR note:", err.message);
     }
   } else if (Buffer.isBuffer(buffer)) {
     text = buffer.toString("utf-8");
@@ -598,6 +596,16 @@ export async function extractDocumentText(buffer, mimeType, originalName = "") {
 export async function parseGstInvoiceData(buffer, mimeType, originalName = "", business = null) {
   // Step 1: Extract real OCR text from buffer (PDF or Image)
   const text = await extractDocumentText(buffer, mimeType, originalName);
+  return parseGstInvoiceText(text, originalName, business);
+}
+
+/**
+ * Deterministic field extraction over text that was already read from the
+ * document (PDF text layer or local OCR). Kept separate from text acquisition so
+ * the provider layer can hand over text without re-reading the file.
+ */
+export function parseGstInvoiceText(rawText, originalName = "", business = null) {
+  const text = typeof rawText === "string" ? rawText : "";
   const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
 
   // Step 2: Auto-classify document type (Invoice vs Bill of Supply vs Credit Note vs Debit Note vs Receipt)
