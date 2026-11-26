@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import { extractFinancialDocument } from "./documentExtraction.js";
-import { getGeminiSettings, isGeminiConfigured } from "./geminiClient.js";
+import { checkGeminiHealth, isGeminiConfigured } from "./geminiClient.js";
 import { validateFinancials } from "./financialValidation.js";
 import { classifyDocumentTypeFromText, normalizeDocumentType } from "../../shared/documentTypes.js";
 import { stateFromGstin } from "../../shared/gstStates.js";
@@ -28,16 +28,25 @@ export const GSTIN_REGEX = /^[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 /**
  * Health check to verify Ollama status and model availability
  */
-export async function checkOllamaHealth() {
-  const gemini = getGeminiSettings();
-  if (gemini.apiKey) {
+export async function checkOllamaHealth(options = {}) {
+  // A configured key is not a working key. Probe the provider so the UI can
+  // explain a billing, disabled-API, restricted-key or unknown-model problem
+  // instead of claiming Gemini is ready just because a string is set.
+  const gemini = await checkGeminiHealth(options);
+  if (gemini.configured) {
     return {
-      ok: true,
-      status: "ready",
+      ok: gemini.ok,
+      status: gemini.status,
       provider: "gemini_cloud",
       model: gemini.model,
-      label: "Gemini Document AI",
-      message: `Google Gemini (${gemini.model}) is configured for document extraction.`,
+      keyConfigured: true,
+      keyFingerprint: gemini.keyFingerprint,
+      code: gemini.code,
+      message: gemini.message,
+      hint: gemini.hint,
+      checkedAt: gemini.checkedAt,
+      cached: gemini.cached,
+      label: gemini.ok ? "Gemini Document AI" : "Gemini OCR unavailable",
     };
   }
 
@@ -343,11 +352,14 @@ export async function extractInvoiceWithGemini(bytes, mimeType, originalName = "
  * or Cloud Gemini Vision, followed by deterministic financial validation in JavaScript.
  */
 export async function extractInvoiceWithQwen(bytes, mimeType, originalName = "", business = null) {
-  // Step 1: Health check on Ollama or Cloud Gemini
-  const health = await checkOllamaHealth();
-  if (health.provider === "gemini_cloud") {
+  // Step 1: Prefer Gemini. The environment is re-read on every upload, so a
+  // corrected GEMINI_API_KEY takes effect on the next attempt without a restart.
+  // Provider failures are classified and thrown by the pipeline, never
+  // downgraded into a fabricated local result here.
+  if (isGeminiConfigured()) {
     return await extractInvoiceWithGemini(bytes, mimeType, originalName, business);
   }
+  const health = await checkOllamaHealth();
   if (!health.ok) {
     console.warn(`[OCRService] Ollama unavailable (${health.message}). Falling back to deterministic OCR parser.`);
     return null;

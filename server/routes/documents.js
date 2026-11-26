@@ -17,10 +17,14 @@ documentsRouter.use(requireUser);
 
 documentsRouter.get("/ocr-status", async (req, res) => {
   try {
-    const status = await checkOllamaHealth();
+    // Reports whether a key is configured (never its value) plus the classified
+    // result of a live Gemini probe. ?refresh=1 bypasses the short cache.
+    const force = ["1", "true", "yes"].includes(String(req.query.refresh || "").toLowerCase());
+    const status = await checkOllamaHealth({ force });
+    res.set("Cache-Control", "no-store");
     return sendData(res, status);
   } catch (error) {
-    return sendError(res, error);
+    return sendError(res, error, 503);
   }
 });
 

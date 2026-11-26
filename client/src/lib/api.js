@@ -147,7 +147,7 @@ export const api = {
     upload: (body) => apiFetch("/documents/upload", { method: "POST", body: JSON.stringify(body) }),
     review: (body) => apiFetch("/documents/review", { method: "POST", body: JSON.stringify(body) }),
     delete: (documentId) => apiFetch(`/documents/${documentId}`, { method: "DELETE" }),
-    ocrStatus: () => apiFetch("/documents/ocr-status"),
+    ocrStatus: (refresh = false) => apiFetch(`/documents/ocr-status${refresh ? "?refresh=1" : ""}`),
   },
   actions: {
     list: (params) => {

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { formatMinorAmount } from "@shared/locale";
 import {
   ArrowDownLeft,
+  AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
   Download,
@@ -78,6 +79,32 @@ export default function Documents() {
     retry: false,
   });
 
+  const ocrStatus = ocrStatusQuery.data;
+  const ocrReady = ocrStatus?.ok === true;
+  const [ocrRecheckPending, setOcrRecheckPending] = useState(false);
+
+  const recheckOcr = async () => {
+    setOcrRecheckPending(true);
+    try {
+      const status = await api.documents.ocrStatus(true);
+      queryClient.setQueryData(["documents", "ocrStatus"], status);
+      if (status?.ok) {
+        toast.success(status.message || "Gemini accepted a live test request.");
+      } else {
+        toast.error(status?.message || "Gemini extraction is unavailable.", {
+          description: status?.hint || undefined,
+          duration: 12000,
+        });
+      }
+    } catch (error) {
+      toast.error(error.message || "The OCR health check could not be completed.", {
+        description: error.hint || undefined,
+      });
+    } finally {
+      setOcrRecheckPending(false);
+    }
+  };
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [directionFilter, setDirectionFilter] = useState("all");
@@ -106,20 +133,30 @@ export default function Documents() {
     mutationFn: (body) => api.documents.upload(body),
     onSuccess: (result) => {
       const reasons = Array.isArray(result.reviewReasons) ? result.reviewReasons : [];
-      toast.success(
-        result.status === "extracted"
-          ? "Document extracted. Review the extracted fields before approving."
-          : "Document uploaded and flagged for review.",
-        reasons.length ? { description: reasons.slice(0, 2).join(" "), duration: 9000 } : undefined,
-      );
+      const failure = result.extractionError;
+      if (failure) {
+        // Gemini did not read the document: say exactly why instead of toasting a
+        // success for an empty extraction.
+        toast.error("Document extraction failed", {
+          description: [failure.message, failure.hint].filter(Boolean).join(" "),
+          duration: 15000,
+        });
+      } else {
+        toast.success(
+          result.status === "extracted"
+            ? "Document extracted. Review the extracted fields before approving."
+            : "Document uploaded and flagged for review.",
+          reasons.length ? { description: reasons.slice(0, 2).join(" "), duration: 9000 } : undefined,
+        );
+      }
       docsQuery.refetch();
       queryClient.invalidateQueries({ queryKey: ["finance"] });
       queryClient.invalidateQueries({ queryKey: ["caEngine"] });
     },
     onError: (error) =>
       toast.error(error.message || "Failed to process document", {
-        description: error.hint,
-        duration: 10000,
+        description: [error.code, error.hint].filter(Boolean).join(" · ") || undefined,
+        duration: 15000,
       }),
   });
 
@@ -301,8 +338,8 @@ export default function Documents() {
                 GST Verified
               </span>
               <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-blue-400 border border-blue-500/25 flex items-center gap-1.5">
-                <span className={`size-1.5 rounded-full ${ocrStatusQuery.data?.ok ? "bg-emerald-400 animate-pulse" : "bg-emerald-400"}`} />
-                {ocrStatusQuery.data?.label || (ocrStatusQuery.data?.ok ? "AI Vision Online" : "OCR Engine Online")}
+                <span className={`size-1.5 rounded-full ${ocrReady ? "bg-emerald-400 animate-pulse" : ocrStatus ? "bg-rose-400" : "bg-slate-400"}`} />
+                {ocrStatus?.label || (ocrReady ? "AI Vision Online" : ocrStatus ? "Gemini OCR Unavailable" : "Checking OCR…")}
               </span>
             </div>
             <p className="text-xs text-slate-400">
@@ -327,6 +364,36 @@ export default function Documents() {
             </button>
           </div>
         </div>
+
+        {ocrStatus && !ocrReady && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-4 text-xs sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-400" />
+              <div className="space-y-1">
+                <p className="font-semibold text-rose-200">
+                  Gemini extraction is unavailable{ocrStatus.code ? ` (${ocrStatus.code})` : ""}
+                </p>
+                <p className="text-slate-200">{ocrStatus.message}</p>
+                {ocrStatus.hint && <p className="text-slate-400">{ocrStatus.hint}</p>}
+                {ocrStatus.keyConfigured && (
+                  <p className="font-mono text-[10px] text-slate-500">
+                    key {ocrStatus.keyFingerprint} · model {ocrStatus.model}
+                  </p>
+                )}
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={recheckOcr}
+              disabled={ocrRecheckPending}
+              className="shrink-0 gap-1.5 border-rose-500/30 text-rose-200 hover:text-white"
+            >
+              {ocrRecheckPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+              Recheck Gemini
+            </Button>
+          </div>
+        )}
 
         {/* ========================================================= */}
         {/* 4 EXECUTIVE KPI CARDS                                     */}

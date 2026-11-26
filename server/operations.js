@@ -672,6 +672,11 @@ async function extractInvoice(storageKey, mimeType, bytes = null, originalName =
     const extracted = await extractInvoiceWithQwen(bytes, mimeType, originalName, business, { documentTypeHint });
     if (extracted) return extracted;
   } catch (error) {
+    // Any Gemini failure (invalid key, billing, disabled API, restricted key,
+    // quota, unknown model, timeout, blocked document) is reported exactly as it
+    // happened. Falling back to the local text parser here would present a
+    // partial guess as if Gemini had read the document.
+    if (String(error?.code || "").startsWith("ocr_")) throw error;
     const code = error?.code || "";
     const nonRecoverable = [
       "ocr_invalid_input",
@@ -784,6 +789,7 @@ export async function uploadAndProcessDocument(userId, input) {
     let extractionRecord = null;
     let extractionStatus = "needs_review";
     let reasons = [];
+    let extractionError = null;
     try {
       const raw = await extractInvoice(
         stored.key,
@@ -888,10 +894,19 @@ export async function uploadAndProcessDocument(userId, input) {
       // The document could not be read at all. Record the failure honestly
       // instead of inventing a successful extraction.
       const message = error instanceof Error ? error.message : "Document extraction failed.";
+      extractionError = {
+        code: error?.code || "ocr_provider_failed",
+        message,
+        hint: error?.hint || null,
+        providerStatus: error?.details?.providerStatus || null,
+      };
       extractionStatus = "needs_review";
       documentRecord.status = extractionStatus;
       documentRecord.errorMessage = message;
-      reasons = [`Automated extraction could not be completed: ${message}`];
+      reasons = [
+        `Automated extraction could not be completed: ${message}`,
+        ...(extractionError.hint ? [extractionError.hint] : []),
+      ];
       extractionRecord = {
         id: inMemoryExtractions.length + 1,
         documentId,
@@ -912,7 +927,7 @@ export async function uploadAndProcessDocument(userId, input) {
         invoiceType: "unknown",
         documentType: documentTypeFamily(input.documentType),
         verification: { status: "unverified" },
-        extractedData: JSON.stringify({ reviewReasons: reasons, extractionError: message }),
+        extractedData: JSON.stringify({ reviewReasons: reasons, extractionError }),
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -955,7 +970,7 @@ export async function uploadAndProcessDocument(userId, input) {
       })).catch(() => {});
     }
 
-    return { documentId, status: extractionStatus, reviewReasons: reasons };
+    return { documentId, status: extractionStatus, reviewReasons: reasons, extractionError };
   }
   const inserted = await db.insert(documents).values({
     businessId: input.businessId,
@@ -1092,6 +1107,12 @@ export async function uploadAndProcessDocument(userId, input) {
     return { documentId, status: extractionStatus, reviewReasons: validated.reasons };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Document extraction failed.";
+    const extractionError = {
+      code: error?.code || "ocr_provider_failed",
+      message,
+      hint: error?.hint || null,
+      providerStatus: error?.details?.providerStatus || null,
+    };
     await db.update(documents).set({ status: "needs_review", errorMessage: message }).where(eq(documents.id, documentId));
     await db.insert(actionItems).values({
       businessId: input.businessId,
@@ -1099,11 +1120,20 @@ export async function uploadAndProcessDocument(userId, input) {
       documentId,
       type: "review_document",
       title: `Review ${input.originalName}`,
-      description: "Prava could not complete automated extraction. Review the source document and retry when ready.",
+      description: `Prava could not complete automated extraction: ${message}`,
       priority: "high",
     });
-    await audit(input.businessId, userId, "document.extraction_needs_review", "document", String(documentId), input.taskId);
-    return { documentId, status: "needs_review", reviewReasons: ["Automated extraction could not be completed."] };
+    await audit(input.businessId, userId, "document.extraction_failed", "document", String(documentId), input.taskId, { code: extractionError.code });
+    return {
+      documentId,
+      status: "needs_review",
+      reviewReasons: [
+        "Automated extraction could not be completed.",
+        message,
+        ...(extractionError.hint ? [extractionError.hint] : []),
+      ],
+      extractionError,
+    };
   }
 }
 
