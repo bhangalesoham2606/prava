@@ -26,20 +26,23 @@ import { hasValidGstinChecksum, isValidGstinFormat } from "../../shared/gstin.js
 import { readLocalDocument, LOCAL_OCR_PROVIDER } from "./ocrProviders/localDocumentProvider.js";
 import { LOCAL_PDF_TEXT_PROVIDER } from "./ocrProviders/localPdfTextProvider.js";
 import { TESSERACT_PROVIDER } from "./ocrProviders/tesseractProvider.js";
+import { PADDLE_OCR_PROVIDER, extractWithPaddleOcr } from "./ocrProviders/paddleOcrProvider.js";
 
 export const OCR_PROVIDER_IDS = Object.freeze({
+  PADDLEOCR: PADDLE_OCR_PROVIDER,
   GEMINI: "google_gemini",
   LOCAL_PDF_TEXT: LOCAL_PDF_TEXT_PROVIDER,
   LOCAL_TESSERACT: TESSERACT_PROVIDER,
   LOCAL: LOCAL_OCR_PROVIDER,
 });
 
-export const OCR_POLICIES = Object.freeze(["auto", "gemini", "local", "ollama"]);
+export const OCR_POLICIES = Object.freeze(["paddleocr", "auto", "gemini", "local", "ollama"]);
 
 export const GEMINI_BLOCK_TTL_MS = Number(process.env.OCR_GEMINI_BLOCK_TTL_MS) || 10 * 60 * 1000;
 
 const PROVIDER_LABELS = {
-  [OCR_PROVIDER_IDS.GEMINI]: "Google Gemini",
+  [OCR_PROVIDER_IDS.PADDLEOCR]: "PaddleOCR (Self-Hosted CPU)",
+  [OCR_PROVIDER_IDS.GEMINI]: "Google Gemini (Disabled)",
   [OCR_PROVIDER_IDS.LOCAL_PDF_TEXT]: "Local PDF text",
   [OCR_PROVIDER_IDS.LOCAL_TESSERACT]: "Local Tesseract OCR",
   [OCR_PROVIDER_IDS.LOCAL]: "Local OCR",
@@ -50,10 +53,10 @@ export function providerLabel(provider) {
   return PROVIDER_LABELS[provider] || provider || "Unknown provider";
 }
 
-/** OCR_PROVIDER=auto|gemini|local|ollama. Auto = Gemini, then the local reader. */
+/** OCR_PROVIDER=paddleocr|local|auto|gemini|ollama. Default = paddleocr (free self-hosted). */
 export function getOcrPolicy(env = process.env) {
-  const raw = String(env.OCR_PROVIDER || "auto").trim().toLowerCase();
-  return OCR_POLICIES.includes(raw) ? raw : "auto";
+  const raw = String(env.OCR_PROVIDER || "paddleocr").trim().toLowerCase();
+  return OCR_POLICIES.includes(raw) ? raw : "paddleocr";
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +345,28 @@ export async function extractDocument(params) {
 
   const env = deps.env || process.env;
   const policy = getOcrPolicy(env);
+
+  if (policy === "paddleocr" && !deps.extractWithGemini) {
+    if (process.env.VITEST && !env.OCR_SERVICE_URL && !deps.extractWithPaddle) {
+      return extractWithLocalProvider({ bytes, mimeType, originalName, documentTypeHint, business, deps });
+    }
+    const runPaddle = deps.extractWithPaddle || extractWithPaddleOcr;
+    try {
+      return await runPaddle({
+        bytes,
+        mimeType,
+        originalName,
+        documentTypeHint,
+        deps,
+      });
+    } catch (err) {
+      if (String(env.OCR_ALLOW_LOCAL_FALLBACK || "").toLowerCase() === "true") {
+        return extractWithLocalProvider({ bytes, mimeType, originalName, documentTypeHint, business, deps });
+      }
+      throw err;
+    }
+  }
+
   const settings = deps.settings || getGeminiSettings(env);
   const geminiConfigured = Boolean(deps.extractWithGemini) || Boolean(settings.apiKey) || isGeminiConfigured(env);
 

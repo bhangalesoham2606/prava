@@ -62,7 +62,10 @@ export const api = {
   },
   user: {
     profile: () => apiFetch("/user/profile"),
+    updateProfile: (body) => apiFetch("/user/profile", { method: "PATCH", body: JSON.stringify(body) }),
     changePassword: (body) => apiFetch("/user/change-password", { method: "POST", body: JSON.stringify(body) }),
+    logoutOtherSessions: () => apiFetch("/user/logout-other-sessions", { method: "POST" }),
+    requestAccountDeletion: (body) => apiFetch("/user/delete-request", { method: "POST", body: JSON.stringify(body) }),
   },
   reminders: {
     list: (params) => {

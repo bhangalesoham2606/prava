@@ -279,7 +279,7 @@ describe("Provider selection and fallback", () => {
     expect(result.provider).toBe("local_pdf_text");
     expect(geminiCalls).toBe(0);
     expect(getOcrPolicy({ OCR_PROVIDER: "LOCAL" })).toBe("local");
-    expect(getOcrPolicy({})).toBe("auto");
+    expect(getOcrPolicy({})).toBe("paddleocr");
   });
 
   it("expires the permanent-failure block so a retry becomes meaningful again", () => {
@@ -295,7 +295,7 @@ describe("OCR diagnostics", () => {
 
   it("reports both providers without leaking the key", async () => {
     const status = await checkOllamaHealth({
-      env: { GEMINI_API_KEY: "AQ.SECRETVALUESHOULDNOTAPPEAR123" },
+      env: { OCR_PROVIDER: "auto", GEMINI_API_KEY: "AQ.SECRETVALUESHOULDNOTAPPEAR123" },
       force: true,
       isLocalOcrAvailable: async () => true,
       isPdfRasterAvailable: async () => true,

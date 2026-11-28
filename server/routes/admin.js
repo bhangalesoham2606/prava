@@ -357,4 +357,56 @@ router.get("/analytics", async (_req, res) => {
   }
 });
 
+router.get("/users", async (req, res) => {
+  try {
+    const { getAdminUsersList } = await import("../services/adminPlatformService.js");
+    const result = await getAdminUsersList({
+      search: req.query.search || "",
+      role: req.query.role || "all",
+      limit: req.query.limit,
+      offset: req.query.offset,
+    });
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+router.post("/users/:id/status", async (req, res) => {
+  try {
+    const targetUserId = z.coerce.number().int().positive().parse(req.params.id);
+    const parsed = z.object({
+      status: z.enum(["active", "deactivated", "suspended", "soft_deleted"]),
+      reason: z.string().trim().max(500).optional().default(""),
+    }).parse(req.body ?? {});
+    const { setUserAccountStatus } = await import("../services/adminPlatformService.js");
+    const result = await setUserAccountStatus(req.user.id, targetUserId, parsed.status, parsed.reason);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.post("/businesses/:id/update", async (req, res) => {
+  try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
+    const parsed = z.object({
+      name: z.string().trim().min(2).max(160).optional(),
+      legalName: z.string().trim().max(200).optional(),
+      gstin: z.string().trim().max(32).optional(),
+      businessType: z.string().trim().max(96).optional(),
+      industry: z.string().trim().max(120).optional(),
+      email: z.string().trim().email().max(320).optional(),
+      phone: z.string().trim().max(32).optional(),
+      city: z.string().trim().max(96).optional(),
+      state: z.string().trim().max(96).optional(),
+    }).parse(req.body ?? {});
+    const { updateAdminBusinessDetail } = await import("../services/adminPlatformService.js");
+    const result = await updateAdminBusinessDetail(req.user.id, businessId, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
 export default router;

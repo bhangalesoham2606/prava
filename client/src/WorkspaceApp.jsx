@@ -1,4 +1,3 @@
-import CursorTube from "@/components/CursorTube";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -35,18 +34,15 @@ const CaSuite = lazy(() => import("@/pages/CaSuite"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const Integrations = lazy(() => import("@/pages/Integrations"));
 function DeferredPage({ component: Component }) {
-    return (<Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#07080a] px-6 text-center text-slate-400">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.04] p-8 backdrop-blur-xl shadow-2xl">
-            <div className="mx-auto grid size-12 place-items-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-[0_0_20px_rgba(255,255,255,0.15)]">
-              <span className="size-4 animate-pulse rounded-full bg-white"/>
+    return (<Suspense fallback={<div className="grid min-h-screen place-items-center bg-background px-6 text-center text-muted-foreground">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-sm">
+            <div className="mx-auto grid size-10 place-items-center rounded-xl border border-border bg-muted text-foreground">
+              <span className="size-3 animate-pulse rounded-full bg-primary"/>
             </div>
-            <p className="mt-4 font-serif text-lg font-bold text-white">Opening Workspace</p>
-            <p className="mt-1 text-xs leading-5 text-slate-400">
-              Initializing telemetry, secure ledgers, and verified compliance tools.
+            <p className="mt-4 text-base font-semibold text-foreground">Opening Workspace</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Loading ledgers, documents, and compliance tools.
             </p>
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-              <div className="h-full w-2/3 animate-pulse rounded-full bg-white/60 shadow-[0_0_10px_rgba(255,255,255,0.4)]"/>
-            </div>
           </div>
         </div>}>
       <Component />
@@ -54,10 +50,9 @@ function DeferredPage({ component: Component }) {
 }
 export default function WorkspaceApp() {
     return (<ErrorBoundary>
-      <ThemeProvider defaultTheme="dark" switchable={false}>
-        <div className="app-theme dark bg-[#030712] text-white min-h-screen selection:bg-[#38BDF8]/30 selection:text-white">
+      <ThemeProvider defaultTheme="light" switchable={true}>
+        <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/10 selection:text-foreground">
           <TooltipProvider>
-            <CursorTube />
             <Toaster />
             <Switch>
               <Route path="/login">{() => <DeferredPage component={Login}/>}</Route>

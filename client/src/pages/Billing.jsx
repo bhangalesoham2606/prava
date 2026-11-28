@@ -62,8 +62,8 @@ export default function Billing() {
     const businesses = useQuery({ queryKey: ["businesses", "list"], queryFn: () => api.businesses.list(), retry: false });
     const business = businesses.data?.[0];
     const queryClient = useQueryClient();
-    const currency = business?.currency ?? "USD";
-    const locale = business?.locale ?? "en-US";
+    const currency = business?.currency ?? "INR";
+    const locale = business?.locale ?? "en-IN";
     const billing = useQuery({
         queryKey: ["billing", "snapshot", business?.id],
         queryFn: () => api.billing.snapshot({ businessId: business?.id ?? 0 }),
@@ -281,15 +281,19 @@ export default function Billing() {
                                         <div className="mt-5 space-y-2 text-xs text-slate-400">
                                             <p className="flex items-center gap-2">
                                                 <CheckCircle2 className="size-3.5 text-cyan-400" />
-                                                {plan.documentLimit ?? "Configured"} documents
+                                                {plan.documentLimit ?? "Configured"} documents / month (PaddleOCR)
                                             </p>
                                             <p className="flex items-center gap-2">
                                                 <CheckCircle2 className="size-3.5 text-cyan-400" />
-                                                {plan.gstWorkflowLimit ?? "Configured"} compliance workflows
+                                                {plan.aiRequestLimit ?? "Configured"} AI assistant requests
                                             </p>
                                             <p className="flex items-center gap-2">
                                                 <CheckCircle2 className="size-3.5 text-cyan-400" />
-                                                {plan.memberLimit} business users
+                                                {plan.gstWorkflowLimit ?? "Configured"} GST &amp; compliance workflows
+                                            </p>
+                                            <p className="flex items-center gap-2">
+                                                <CheckCircle2 className="size-3.5 text-cyan-400" />
+                                                {plan.memberLimit} workspace members
                                             </p>
                                         </div>
                                         <Button

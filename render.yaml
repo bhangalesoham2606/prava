@@ -64,6 +64,12 @@ services:
         sync: false
       - key: VITE_GOOGLE_CLIENT_ID
         sync: false
+      - key: OCR_PROVIDER
+        value: paddleocr
+      - key: OCR_SERVICE_URL
+        sync: false
+      - key: OCR_INTERNAL_TOKEN
+        generateValue: true
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

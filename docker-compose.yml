@@ -19,6 +19,27 @@ services:
       timeout: 5s
       retries: 10
 
+  ocr-service:
+    build: ./ocr-service
+    container_name: prava-ocr
+    restart: unless-stopped
+    environment:
+      OCR_HOST: "0.0.0.0"
+      OCR_PORT: "8001"
+      OCR_INTERNAL_TOKEN: ${OCR_INTERNAL_TOKEN:-local-dev-ocr-token}
+      OCR_MODEL_DIR: /app/.paddleocr_cache
+      OCR_MAX_CONCURRENCY: "2"
+      NODE_ENV: production
+    volumes:
+      - prava-ocr-cache:/app/.paddleocr_cache
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health').read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   app:
     build: .
     container_name: prava-app
@@ -26,14 +47,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      ocr-service:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "3000"
       DATABASE_URL: mysql://prava:${MYSQL_PASSWORD:-prava_local_password}@db:3306/prava
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-at-least-32-chars}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      OCR_PROVIDER: paddleocr
+      OCR_SERVICE_URL: http://ocr-service:8001
+      OCR_INTERNAL_TOKEN: ${OCR_INTERNAL_TOKEN:-local-dev-ocr-token}
     ports:
       - "3000:3000"
 
 volumes:
   prava-db-data:
+  prava-ocr-cache:

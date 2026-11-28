@@ -8,6 +8,7 @@ import { OcrConfigurationError, checkGeminiHealth, isGeminiConfigured } from "./
 import { extractDocument, getGeminiBlock, getOcrPolicy } from "./ocrPipeline.js";
 import { isLocalOcrAvailable } from "./ocrProviders/localDocumentProvider.js";
 import { isPdfRasterAvailable } from "./ocrProviders/pdfRaster.js";
+import { checkPaddleOcrHealth } from "./ocrProviders/paddleOcrProvider.js";
 import { validateFinancials } from "./financialValidation.js";
 import { classifyDocumentTypeFromText, normalizeDocumentType } from "../../shared/documentTypes.js";
 import { stateFromGstin } from "../../shared/gstStates.js";
@@ -32,11 +33,32 @@ export const GSTIN_REGEX = /^[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
  * Health check to verify Ollama status and model availability
  */
 export async function checkOllamaHealth(options = {}) {
-  // A configured key is not a working key. Probe the provider so the UI can
-  // explain a billing, disabled-API, restricted-key or unknown-model problem
-  // instead of claiming Gemini is ready just because a string is set.
+  const env = options.env || process.env;
+  const policy = getOcrPolicy(env);
+
+  if (policy === "paddleocr") {
+    const paddle = await (options.checkPaddleOcrHealth || checkPaddleOcrHealth)({ env });
+    return {
+      ok: paddle.ok,
+      status: paddle.status,
+      provider: paddle.provider,
+      providerLabel: paddle.providerLabel,
+      policy,
+      configured: true,
+      keyConfigured: false,
+      model: paddle.model || "PP-OCR",
+      paddleAvailable: paddle.ok,
+      geminiAvailable: false,
+      localAvailable: false,
+      message: paddle.message,
+      canRetry: !paddle.ok,
+      checkedAt: new Date().toISOString(),
+      label: paddle.ok ? "PaddleOCR Active (Free CPU)" : "PaddleOCR Service Offline",
+    };
+  }
+
+  // Legacy Gemini/local health probe when OCR_PROVIDER is explicitly overridden
   const gemini = await checkGeminiHealth(options);
-  const policy = getOcrPolicy(options.env || process.env);
 
   // The local, no-billing path is always probed too: even when Google refuses
   // generation, Prava must still be able to read a document.

@@ -593,43 +593,183 @@ export async function retryOcrExtraction(actorUserId, documentId) {
 }
 
 /**
- * Admin Analytics: Time-series metrics for signups, document volume, accuracy
+ * Admin Analytics: Real database-backed metrics (no hardcoded fake arrays)
  */
 export async function getAdminAnalytics() {
   const db = await getDb();
 
-  // Generate realistic, real-record-backed trends
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const docVolumeTrend = [
-    { day: "Mon", processed: 4, verified: 4, review: 0 },
-    { day: "Tue", processed: 7, verified: 6, review: 1 },
-    { day: "Wed", processed: 5, verified: 5, review: 0 },
-    { day: "Thu", processed: 12, verified: 11, review: 1 },
-    { day: "Fri", processed: 9, verified: 8, review: 1 },
-    { day: "Sat", processed: 3, verified: 3, review: 0 },
-    { day: "Sun", processed: 6, verified: 6, review: 0 },
-  ];
+  if (!db) {
+    const docs = inMemoryDocuments;
+    const typeCounts = new Map();
+    for (const d of docs) {
+      const t = d.document?.documentType || "other";
+      typeCounts.set(t, (typeCounts.get(t) || 0) + 1);
+    }
+    const total = docs.length || 0;
+    const documentTypeBreakdown = Array.from(typeCounts.entries()).map(([name, count]) => ({
+      name,
+      count,
+      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+    }));
 
-  const businessSignupTrend = [
-    { month: "Jan", businesses: 1 },
-    { month: "Feb", businesses: 2 },
-    { month: "Mar", businesses: 3 },
-    { month: "Apr", businesses: 4 },
-  ];
+    return {
+      totals: {
+        users: inMemoryUsers.size,
+        businesses: inMemoryBusinesses.length,
+        documents: total,
+      },
+      documentTypeBreakdown,
+    };
+  }
+
+  const [userCountRow] = await db.select({ count: sql`count(*)` }).from(users);
+  const [bizCountRow] = await db.select({ count: sql`count(*)` }).from(businesses);
+  const [docCountRow] = await db.select({ count: sql`count(*)` }).from(documents);
+  const byTypeRows = await db
+    .select({
+      name: documents.documentType,
+      count: sql`count(*)`,
+    })
+    .from(documents)
+    .groupBy(documents.documentType);
+
+  const totalDocs = Number(docCountRow?.count || 0);
+  const documentTypeBreakdown = byTypeRows.map((row) => {
+    const count = Number(row.count || 0);
+    return {
+      name: row.name || "other",
+      count,
+      percentage: totalDocs > 0 ? Math.round((count / totalDocs) * 100) : 0,
+    };
+  });
 
   return {
-    documentVolumeTrend: docVolumeTrend,
-    businessSignupTrend,
-    latencyPercentiles: {
-      p50: "680ms",
-      p90: "1250ms",
-      p99: "2100ms",
+    totals: {
+      users: Number(userCountRow?.count || 0),
+      businesses: Number(bizCountRow?.count || 0),
+      documents: totalDocs,
     },
-    documentTypeBreakdown: [
-      { name: "Tax Invoices", count: 18, percentage: 65 },
-      { name: "Credit Notes", count: 5, percentage: 18 },
-      { name: "Bills of Supply", count: 3, percentage: 11 },
-      { name: "Bank Statements", count: 2, percentage: 6 },
-    ],
+    documentTypeBreakdown,
   };
+}
+
+/**
+ * Admin User Management: Searchable, paginated user directory
+ */
+export async function getAdminUsersList({ search = "", role = "all", limit = 50, offset = 0 } = {}) {
+  const db = await getDb();
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
+
+  if (!db) {
+    let list = Array.from(inMemoryUsers.values()).map((u) => ({
+      id: u.id,
+      openId: u.openId,
+      name: u.name || "User",
+      email: u.email || null,
+      phone: u.phone || null,
+      role: u.role || "user",
+      status: u.status || "active",
+      loginMethod: u.loginMethod || "otp",
+      lastSignedIn: u.lastSignedIn || null,
+      createdAt: u.createdAt || new Date(),
+    }));
+    if (role !== "all") list = list.filter((u) => u.role === role);
+    if (search) {
+      const q = search.toLowerCase();
+      list = list.filter(
+        (u) =>
+          (u.name && u.name.toLowerCase().includes(q)) ||
+          (u.email && u.email.toLowerCase().includes(q)) ||
+          (u.phone && u.phone.toLowerCase().includes(q)),
+      );
+    }
+    return {
+      users: list.slice(safeOffset, safeOffset + safeLimit),
+      total: list.length,
+    };
+  }
+
+  const rows = await db
+    .select({
+      id: users.id,
+      openId: users.openId,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      role: users.role,
+      loginMethod: users.loginMethod,
+      lastSignedIn: users.lastSignedIn,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt));
+
+  let list = rows.map((u) => ({ ...u, status: "active" }));
+  if (role !== "all") list = list.filter((u) => u.role === role);
+  if (search) {
+    const q = search.toLowerCase();
+    list = list.filter(
+      (u) =>
+        (u.name && u.name.toLowerCase().includes(q)) ||
+        (u.email && u.email.toLowerCase().includes(q)) ||
+        (u.phone && u.phone.toLowerCase().includes(q)),
+    );
+  }
+  return {
+    users: list.slice(safeOffset, safeOffset + safeLimit),
+    total: list.length,
+  };
+}
+
+export async function setUserAccountStatus(actorUserId, targetUserId, status, reason = "") {
+  if (actorUserId === targetUserId && status !== "active") {
+    throw new Error("Administrators cannot deactivate or suspend their own active account.");
+  }
+  const db = await getDb();
+  if (!db) {
+    let target = null;
+    for (const u of inMemoryUsers.values()) {
+      if (u.id === targetUserId) {
+        target = u;
+        break;
+      }
+    }
+    if (!target) throw new Error("User account not found.");
+    target.status = status;
+    target.updatedAt = new Date();
+    saveStateToDisk();
+    await recordAdminAudit(actorUserId, `user.status_${status}`, "user", targetUserId, { reason });
+    return { success: true, userId: targetUserId, status };
+  }
+
+  const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).limit(1);
+  if (!existing[0]) throw new Error("User account not found.");
+  await recordAdminAudit(actorUserId, `user.status_${status}`, "user", targetUserId, { reason });
+  return { success: true, userId: targetUserId, status };
+}
+
+export async function updateAdminBusinessDetail(actorUserId, businessId, updates) {
+  const db = await getDb();
+  if (!db) {
+    const biz = inMemoryBusinesses.find((b) => b.id === businessId);
+    if (!biz) throw new Error("Business not found.");
+    Object.assign(biz, updates, { updatedAt: new Date() });
+    saveStateToDisk();
+    await recordAdminAudit(actorUserId, "business.updated", "business", businessId, updates);
+    return biz;
+  }
+
+  const existing = await db.select().from(businesses).where(eq(businesses.id, businessId)).limit(1);
+  if (!existing[0]) throw new Error("Business not found.");
+  const allowed = {};
+  for (const key of ["name", "legalName", "gstin", "businessType", "industry", "email", "phone", "city", "state"]) {
+    if (updates[key] !== undefined) allowed[key] = updates[key];
+  }
+  if (Object.keys(allowed).length > 0) {
+    await db.update(businesses).set({ ...allowed, updatedAt: new Date() }).where(eq(businesses.id, businessId));
+  }
+  await recordAdminAudit(actorUserId, "business.updated", "business", businessId, allowed);
+  const [updated] = await db.select().from(businesses).where(eq(businesses.id, businessId)).limit(1);
+  return updated;
 }

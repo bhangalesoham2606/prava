@@ -133,6 +133,8 @@ __pycache__/
 .venv/
 venv/
 ENV/
+.pytest_cache/
+.paddleocr_cache/
 
 # Test Artifacts & Invoices
 test-*.png

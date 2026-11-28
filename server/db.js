@@ -291,6 +291,53 @@ export async function updateUserPassword(userId, newPassword) {
   return res[0] || null;
 }
 
+export async function updateUserProfile(userId, { name, email, phone }) {
+  const normalizedEmail = email ? email.trim().toLowerCase() : null;
+  const normalizedPhone = phone ? normalizePhone(phone) : null;
+  const cleanName = name ? name.trim() : null;
+  const db = await getDb();
+
+  if (!db) {
+    let target = null;
+    for (const u of inMemoryUsers.values()) {
+      if (u.id === userId) {
+        target = u;
+        break;
+      }
+    }
+    if (!target) return null;
+    if (normalizedEmail && normalizedEmail !== (target.email || "").toLowerCase()) {
+      for (const u of inMemoryUsers.values()) {
+        if (u.id !== userId && u.email && u.email.toLowerCase() === normalizedEmail) {
+          throw new Error("That email address is already linked to another account.");
+        }
+      }
+      target.email = normalizedEmail;
+    }
+    if (normalizedPhone !== null) target.phone = normalizedPhone || null;
+    if (cleanName) target.name = cleanName;
+    target.updatedAt = new Date();
+    saveDbStateToDisk();
+    return target;
+  }
+
+  if (normalizedEmail) {
+    const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    if (existing[0] && existing[0].id !== userId) {
+      throw new Error("That email address is already linked to another account.");
+    }
+  }
+
+  const updates = { updatedAt: new Date() };
+  if (cleanName) updates.name = cleanName;
+  if (normalizedEmail !== null) updates.email = normalizedEmail;
+  if (normalizedPhone !== null) updates.phone = normalizedPhone || null;
+
+  await db.update(users).set(updates).where(eq(users.id, userId));
+  const res = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return res[0] || null;
+}
+
 export function normalizePhone(raw) {
   if (!raw) return "";
   return String(raw).replace(/[^\d+]/g, "").trim();

@@ -1,8 +1,21 @@
 import { z } from "zod";
 import { HttpError } from "../../shared/_core/errors.js";
-import { getUserById, getUserByIdentifier, updateUserPassword, verifyPassword } from "../db.js";
+import { getUserById, getUserByIdentifier, updateUserPassword, updateUserProfile, verifyPassword } from "../db.js";
 import { verifyAdministratorPassword } from "../adminSecurity.js";
 import { revokeAllUserSessions } from "../services/session.service.js";
+import { adminAuditEvents } from "../../drizzle/schema.js";
+import { getDb } from "../db.js";
+
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(320).optional().nullable(),
+  phone: z.string().trim().max(32).optional().nullable(),
+});
+
+export const deleteRequestSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+  confirmation: z.literal("DELETE"),
+});
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required."),
@@ -88,5 +101,60 @@ export async function getSecurityProfile(user) {
     },
     lastSignedIn: fullUser.lastSignedIn || new Date(),
     createdAt: fullUser.createdAt || new Date(),
+  };
+}
+
+export async function updateProfile(user, rawInput) {
+  if (!user) throw new HttpError(401, "Authentication required.");
+  const input = updateProfileSchema.parse(rawInput);
+  let updated;
+  try {
+    updated = await updateUserProfile(user.id, input);
+  } catch (err) {
+    throw new HttpError(400, err.message || "Could not update profile.");
+  }
+  if (!updated) throw new HttpError(404, "User account not found.");
+  return {
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    phone: updated.phone,
+    role: updated.role,
+    updatedAt: updated.updatedAt,
+  };
+}
+
+export async function logoutOtherSessions(user, currentToken) {
+  if (!user) throw new HttpError(401, "Authentication required.");
+  if (user.openId) {
+    revokeAllUserSessions(user.openId, currentToken || null);
+  }
+  return {
+    success: true,
+    message: "All other active sessions have been signed out.",
+  };
+}
+
+export async function requestAccountDeletion(user, rawInput) {
+  if (!user) throw new HttpError(401, "Authentication required.");
+  const input = deleteRequestSchema.parse(rawInput);
+  const db = await getDb();
+  if (db) {
+    await db.insert(adminAuditEvents).values({
+      actorUserId: user.id,
+      action: "user.account_deletion_requested",
+      entityType: "user",
+      entityId: String(user.id),
+      metadata: JSON.stringify({
+        email: user.email || null,
+        reason: input.reason || "User requested account deletion",
+        requestedAt: new Date().toISOString(),
+      }),
+    });
+  }
+  return {
+    success: true,
+    status: "pending_review",
+    message: "Account deletion request logged. Financial and statutory audit records are retained per compliance rules.",
   };
 }

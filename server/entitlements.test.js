@@ -70,8 +70,15 @@ describe("subscription entitlement contracts", () => {
     const workspace = { id: businessId, ownerUserId: 22, planSelected: false };
     inMemoryBusinesses.push(workspace);
     try {
+      const snapshot = await getBillingSnapshot(businessId);
+      const basicPlan = snapshot.plans.find(p => p.code === "basic");
+      const maxPlan = snapshot.plans.find(p => p.code === "max");
+      expect(basicPlan?.priceMinor).toBe(250000);
+      expect(maxPlan?.priceMinor).toBe(500000);
+      expect(basicPlan?.currency).toBe("INR");
+
       const result = await redeemGiftCode(22, { businessId, planId: 2, code: " ganpatibappa " });
-      expect(result).toMatchObject({ planId: 2, planName: "Starter", planSelected: true });
+      expect(result).toMatchObject({ planId: 2, planName: "Basic", planSelected: true });
       expect((await getBillingSnapshot(businessId)).giftCodeRedeemed).toBe(true);
       await expect(redeemGiftCode(22, { businessId, planId: 3, code: "GANPATIBAPPA" })).rejects.toThrow("already been redeemed");
       await expect(redeemGiftCode(22, { businessId, planId: 3, code: "wrong" })).rejects.toThrow("not valid");

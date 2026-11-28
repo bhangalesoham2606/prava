@@ -3,6 +3,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,22 +21,32 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   Lock,
   LogOut,
   ShieldCheck,
   Smartphone,
+  Trash2,
   User,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function Profile() {
-  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { logout } = useAuth();
 
+  // Account Form States
+  const [accountForm, setAccountForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+  });
+  const [accountMessage, setAccountMessage] = useState("");
+  const [accountError, setAccountError] = useState("");
+
+  // Password Form States
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,6 +54,11 @@ export default function Profile() {
   const [showNew, setShowNew] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  // Account deletion dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
 
   // Fetch Current User & Profile
   const authQuery = useQuery({
@@ -52,9 +76,18 @@ export default function Profile() {
     queryFn: () => api.businesses.list(),
   });
 
-  const user = authQuery.data;
-  const profile = profileQuery.data;
+  const user = profileQuery.data || authQuery.data;
   const business = businessesQuery.data?.[0];
+
+  useEffect(() => {
+    if (user) {
+      setAccountForm({
+        name: user.name || "",
+        email: user.email || "",
+        phone: user.phone || "",
+      });
+    }
+  }, [user?.id, user?.name, user?.email, user?.phone]);
 
   // Business Profile Form States
   const [bizForm, setBizForm] = useState({
@@ -94,6 +127,38 @@ export default function Profile() {
     }
   }, [business]);
 
+  const updateAccountMutation = useMutation({
+    mutationFn: (body) => api.user.updateProfile(body),
+    onSuccess: () => {
+      setAccountError("");
+      setAccountMessage("Account details saved and persisted.");
+      void queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      toast.success("Account profile updated.");
+    },
+    onError: (err) => {
+      const msg = err.message || "Failed to update account profile.";
+      setAccountError(msg);
+      setAccountMessage("");
+      toast.error(msg);
+    },
+  });
+
+  const handleAccountSave = (e) => {
+    e.preventDefault();
+    setAccountError("");
+    setAccountMessage("");
+    if (!accountForm.name.trim() || accountForm.name.trim().length < 2) {
+      setAccountError("Display name must be at least 2 characters.");
+      return;
+    }
+    updateAccountMutation.mutate({
+      name: accountForm.name.trim(),
+      email: accountForm.email.trim() || null,
+      phone: accountForm.phone.trim() || null,
+    });
+  };
+
   const updateBusinessMutation = useMutation({
     mutationFn: (body) => api.businesses.updateProfile(body),
     onSuccess: (data) => {
@@ -121,7 +186,6 @@ export default function Profile() {
     });
   };
 
-  // Change Password Mutation
   const changePasswordMutation = useMutation({
     mutationFn: (body) => api.user.changePassword(body),
     onSuccess: (data) => {
@@ -130,7 +194,7 @@ export default function Profile() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success(data.message || "Password changed successfully!");
+      toast.success(data.message || "Password changed successfully.");
     },
     onError: (error) => {
       const msg = error.message || "Failed to update password. Please check your credentials.";
@@ -140,17 +204,26 @@ export default function Profile() {
     },
   });
 
-  // Logout Mutation
-  const logoutMutation = useMutation({
-    mutationFn: () => api.auth.logout(),
-    onSuccess: () => {
-      toast.success("Signed out safely.");
-      queryClient.clear();
-      window.location.href = "/login";
+  const logoutOthersMutation = useMutation({
+    mutationFn: () => api.user.logoutOtherSessions(),
+    onSuccess: (data) => {
+      toast.success(data.message || "Other active sessions signed out.");
     },
-    onError: () => {
-      queryClient.clear();
-      window.location.href = "/login";
+    onError: (error) => {
+      toast.error(error.message || "Failed to revoke other sessions.");
+    },
+  });
+
+  const deleteRequestMutation = useMutation({
+    mutationFn: (body) => api.user.requestAccountDeletion(body),
+    onSuccess: (data) => {
+      setDeleteDialogOpen(false);
+      setDeleteConfirmText("");
+      setDeleteReason("");
+      toast.success(data.message || "Account deletion request submitted.");
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to submit account deletion request.");
     },
   });
 
@@ -183,149 +256,177 @@ export default function Profile() {
     });
   };
 
+  if (profileQuery.isLoading && authQuery.isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">
+          <Loader2 className="mr-2 size-4 animate-spin" />
+          Loading account &amp; security settings...
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
-      <div className="space-y-6 max-w-5xl mx-auto pb-12 py-2">
-        {/* Page Title Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/[0.08] pb-6">
+      <div className="mx-auto max-w-5xl space-y-8 py-4 pb-12">
+        {/* Page Header */}
+        <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="eyebrow-chip inline-flex items-center gap-1.5 mb-2 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-              <ShieldCheck className="size-3 text-cyan-400" />
-              IDENTITY & SECURITY TELEMETRY
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-white">
-              Account Security & Profile
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+              <ShieldCheck className="size-3.5 text-primary" />
+              Account &amp; Security
+            </div>
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Account Settings &amp; Security
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Manage multi-factor authentication, cryptographic passwords, and active workspace permissions.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Manage your personal identity, password credentials, active sessions, and business profile.
             </p>
           </div>
 
           <Button
             variant="outline"
             onClick={() => void logout()}
-            className="h-9 rounded-full border border-[#C0625F]/30 bg-transparent text-[#C0625F] hover:bg-[#C0625F]/10 text-xs font-medium"
+            className="h-9 gap-2 border-destructive/30 text-destructive hover:bg-destructive/10"
           >
-            <LogOut className="mr-2 size-3.5" />
+            <LogOut className="size-4" />
             Sign Out
           </Button>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-[1fr_1fr]">
-          {/* -------------------- 1. IDENTITY & STATUS CARD -------------------- */}
-          <Card className="rounded-2xl border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-xs">
-            <CardHeader className="pb-4">
+        {/* Account & Password Grid */}
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* 1. Account Information */}
+          <Card>
+            <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-medium text-white flex items-center gap-2">
-                  <User className="size-4 text-sky-400" />
-                  Account Identity
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <User className="size-4 text-primary" />
+                  Account Profile
                 </CardTitle>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-mono font-medium text-emerald-400 border border-emerald-500/25">
-                  <span className="size-1.5 rounded-full bg-emerald-400" />
-                  ACTIVE // VERIFIED
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  {user?.role ? String(user.role).toUpperCase() : "ACTIVE"}
                 </span>
               </div>
-              <CardDescription className="text-xs text-slate-400">
-                Your authenticated profile identity across this organization workspace.
+              <CardDescription>
+                Update your name, email address, and phone number. Changes persist across sessions.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/[0.06] bg-[#0E1424] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Display Name</span>
-                  <span className="font-medium text-white">{user?.name || "Business User"}</span>
+            <CardContent className="space-y-4">
+              {accountError && (
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <span>{accountError}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Primary Email</span>
-                  <span className="font-mono text-white">{user?.email || "Not registered"}</span>
+              )}
+              {accountMessage && (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                  <span>{accountMessage}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Mobile Phone</span>
-                  <span className="font-mono text-white">{user?.phone || "Not registered"}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Account Role</span>
-                  <span className="font-mono font-medium uppercase text-sky-400">
-                    {user?.role === "admin" ? "Super Administrator" : user?.role || "Workspace Owner"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Associated Business</span>
-                  <span className="font-medium text-white">{business?.name || "Prava Technologies"}</span>
-                </div>
-              </div>
+              )}
 
-              {/* 2FA Enforced Card */}
-              <div className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-3.5 space-y-2">
-                <div className="flex items-center gap-2 font-medium text-sky-400 text-xs">
-                  <Smartphone className="size-4" />
-                  <span>Two-Step OTP Security Enforced</span>
+              <form onSubmit={handleAccountSave} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="acc-name">Full Name</Label>
+                  <Input
+                    id="acc-name"
+                    required
+                    value={accountForm.name}
+                    onChange={(e) => setAccountForm((prev) => ({ ...prev, name: e.target.value }))}
+                    placeholder="Your full name"
+                  />
                 </div>
-                <p className="text-[11px] leading-relaxed text-slate-400">
-                  Every sign-in requires a valid 6-digit one-time passcode delivered through your registered Mobile SMS or Gmail address.
-                </p>
-              </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="acc-email">Primary Email</Label>
+                  <Input
+                    id="acc-email"
+                    type="email"
+                    value={accountForm.email}
+                    onChange={(e) => setAccountForm((prev) => ({ ...prev, email: e.target.value }))}
+                    placeholder="you@company.in"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="acc-phone">Phone Number</Label>
+                  <Input
+                    id="acc-phone"
+                    value={accountForm.phone}
+                    onChange={(e) => setAccountForm((prev) => ({ ...prev, phone: e.target.value }))}
+                    placeholder="+91 98200 12345"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  <span>Associated Business</span>
+                  <span className="font-medium text-foreground">{business?.name || "None selected"}</span>
+                </div>
+
+                <Button type="submit" disabled={updateAccountMutation.isPending} className="w-full">
+                  {updateAccountMutation.isPending ? "Saving Changes..." : "Save Account Details"}
+                </Button>
+              </form>
             </CardContent>
           </Card>
 
-          {/* -------------------- 2. CHANGE PASSWORD CARD -------------------- */}
-          <Card className="rounded-2xl border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-xs">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-sm font-medium text-white flex items-center gap-2">
-                <KeyRound className="size-4 text-sky-400" />
-                Change Password
+          {/* 2. Security & Password */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <KeyRound className="size-4 text-primary" />
+                Password &amp; Session Security
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
-                Update your account password with cryptographic salted scrypt hashing.
+              <CardDescription>
+                Update your password or terminate all other active sessions across devices.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {/* Alert Feedback */}
+            <CardContent className="space-y-5">
               {errorMessage && (
-                <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
-                  <AlertCircle className="size-4 shrink-0 mt-0.5" />
-                  <div className="flex-1 font-medium">{errorMessage}</div>
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <span>{errorMessage}</span>
                 </div>
               )}
               {successMessage && (
-                <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-400">
-                  <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
-                  <div className="flex-1 font-medium">{successMessage}</div>
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                  <span>{successMessage}</span>
                 </div>
               )}
 
               <form onSubmit={handlePasswordChange} className="space-y-3.5">
-                <div className="space-y-1">
-                  <Label htmlFor="curr-pass" className="text-xs font-medium text-[#8A9591]">
-                    Current Password
-                  </Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="curr-pass">Current Password</Label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                    <Lock className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="curr-pass"
                       type={showCurrent ? "text" : "password"}
                       required
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      className="pl-9 pr-9 text-xs bg-[#0E1424] border border-white/[0.08] text-white h-10 rounded-xl focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="Enter current password"
+                      className="pl-9 pr-9"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrent(!showCurrent)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label="Toggle current password visibility"
                     >
                       {showCurrent ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="new-pass" className="text-xs font-medium text-slate-300">
-                    New Password (min 8 characters)
-                  </Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-pass">New Password (min 8 characters)</Label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                    <Lock className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="new-pass"
                       type={showNew ? "text" : "password"}
@@ -333,24 +434,23 @@ export default function Profile() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      className="pl-9 pr-9 text-xs bg-[#0E1424] border border-white/[0.08] text-white h-10 rounded-xl focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      className="pl-9 pr-9"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNew(!showNew)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label="Toggle new password visibility"
                     >
                       {showNew ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="confirm-pass" className="text-xs font-medium text-slate-300">
-                    Confirm New Password
-                  </Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirm-pass">Confirm New Password</Label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+                    <Lock className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="confirm-pass"
                       type="password"
@@ -358,7 +458,7 @@ export default function Profile() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter new password"
-                      className="pl-9 text-xs bg-[#0E1424] border border-white/[0.08] text-white h-10 rounded-xl focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      className="pl-9"
                     />
                   </div>
                 </div>
@@ -366,197 +466,204 @@ export default function Profile() {
                 <Button
                   type="submit"
                   disabled={changePasswordMutation.isPending || !currentPassword || newPassword.length < 8}
-                  className="w-full h-10 rounded-full bg-white text-xs font-semibold text-black hover:bg-slate-200 shadow-md transition mt-2"
+                  className="w-full"
                 >
-                  {changePasswordMutation.isPending ? "Updating Security Credentials…" : "Update Security Password"}
+                  {changePasswordMutation.isPending ? "Updating Password..." : "Update Password"}
                 </Button>
               </form>
+
+              <div className="border-t border-border pt-4 space-y-3">
+                <div className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                  <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div>
+                    <p className="font-medium text-foreground">Two-Step OTP Protection</p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      Email/SMS OTP verification is active for high-risk sign-ins and password resets.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={logoutOthersMutation.isPending}
+                    onClick={() => logoutOthersMutation.mutate()}
+                    className="flex-1"
+                  >
+                    {logoutOthersMutation.isPending ? "Revoking..." : "Log Out Other Sessions"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDeleteDialogOpen(true)}
+                    className="border-destructive/30 text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="mr-1.5 size-3.5" />
+                    Request Deletion
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* -------------------- 3. BUSINESS PROFILE & LEGAL ENTITY CARD -------------------- */}
-        <div className="mt-6">
-          <Card className="rounded-2xl border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-xs">
-            <CardHeader className="pb-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <CardTitle className="text-sm font-medium text-white flex items-center gap-2">
-                  <Building2 className="size-4 text-sky-400" />
-                  Business Profile & Legal Entity Settings
-                </CardTitle>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-sky-400 border border-sky-500/20">
-                  <span className="size-1.5 rounded-full bg-sky-400" />
-                  PERSISTENT WORKSPACE REGISTRATION
-                </span>
-              </div>
-              <CardDescription className="text-xs text-slate-400">
-                Update legal entity details, official GSTIN, registered corporate address, and financial year cycles.
+        {/* 3. Business Profile & Legal Entity */}
+        {business && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Building2 className="size-4 text-primary" />
+                Business Profile &amp; Legal Entity
+              </CardTitle>
+              <CardDescription>
+                Update legal entity details, official GSTIN, registered address, and financial year settings.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {bizSaveSuccess && (
-                <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-400">
-                  <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
-                  <div className="flex-1 font-medium">Business profile successfully updated in database.</div>
+                <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="size-4 shrink-0" />
+                  <span>Business profile successfully updated.</span>
                 </div>
               )}
 
-              <form onSubmit={handleBusinessSave} className="space-y-4 text-xs">
+              <form onSubmit={handleBusinessSave} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Commercial / Trade Name *</Label>
+                  <div className="space-y-1.5">
+                    <Label>Trade Name *</Label>
                     <Input
                       required
                       value={bizForm.name}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, name: e.target.value }))}
                       placeholder="e.g. Prava Technologies"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Legal Entity Corporate Name</Label>
+                  <div className="space-y-1.5">
+                    <Label>Legal Entity Name</Label>
                     <Input
                       value={bizForm.legalName}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, legalName: e.target.value }))}
-                      placeholder="Full statutory registered name"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Business Structure</Label>
-                    <Input
-                      value={bizForm.businessType}
-                      onChange={(e) => setBizForm((prev) => ({ ...prev, businessType: e.target.value }))}
-                      placeholder="e.g. Private Limited Company, LLP, Proprietorship"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Industry Sector</Label>
-                    <Input
-                      value={bizForm.industry}
-                      onChange={(e) => setBizForm((prev) => ({ ...prev, industry: e.target.value }))}
-                      placeholder="e.g. Software, Financial Services, Manufacturing"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="Registered statutory name"
                     />
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Tax Identifier / GSTIN</Label>
+                  <div className="space-y-1.5">
+                    <Label>GSTIN</Label>
                     <Input
                       value={bizForm.gstin}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, gstin: e.target.value.toUpperCase() }))}
-                      placeholder="e.g. 27AABCP8821F1Z2"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white uppercase font-mono focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="27AABCP8821F1Z2"
+                      className="font-mono uppercase"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Operating Currency</Label>
+                  <div className="space-y-1.5">
+                    <Label>Currency</Label>
                     <Input
                       value={bizForm.currency}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, currency: e.target.value.toUpperCase() }))}
-                      placeholder="INR, USD, EUR"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white uppercase font-mono focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="INR"
+                      className="font-mono uppercase"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Financial Year Cycle</Label>
+                  <div className="space-y-1.5">
+                    <Label>Financial Year</Label>
                     <Input
                       value={bizForm.financialYear}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, financialYear: e.target.value }))}
                       placeholder="April–March"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
                     />
                   </div>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-slate-300">Registered Office Address</Label>
-                  <Input
-                    value={bizForm.addressLine1}
-                    onChange={(e) => setBizForm((prev) => ({ ...prev, addressLine1: e.target.value }))}
-                    placeholder="Floor, building, street, tech park"
-                    className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
-                  />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">City</Label>
+                  <div className="space-y-1.5">
+                    <Label>City</Label>
                     <Input
                       value={bizForm.city}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, city: e.target.value }))}
-                      placeholder="e.g. Mumbai"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="Mumbai"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">State / Region</Label>
+                  <div className="space-y-1.5">
+                    <Label>State</Label>
                     <Input
                       value={bizForm.state}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, state: e.target.value }))}
-                      placeholder="e.g. Maharashtra"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="Maharashtra"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Postal PIN</Label>
+                  <div className="space-y-1.5">
+                    <Label>Postal PIN</Label>
                     <Input
                       value={bizForm.postalCode}
                       onChange={(e) => setBizForm((prev) => ({ ...prev, postalCode: e.target.value }))}
-                      placeholder="e.g. 400069"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
+                      placeholder="400069"
                     />
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Business Billing Email</Label>
-                    <Input
-                      type="email"
-                      value={bizForm.email}
-                      onChange={(e) => setBizForm((prev) => ({ ...prev, email: e.target.value }))}
-                      placeholder="billing@prava.in"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium text-slate-300">Official Contact Phone</Label>
-                    <Input
-                      value={bizForm.phone}
-                      onChange={(e) => setBizForm((prev) => ({ ...prev, phone: e.target.value }))}
-                      placeholder="+91 98200 12345"
-                      className="h-10 rounded-xl border border-white/[0.08] bg-[#0E1424] text-xs text-white focus-visible:ring-1 focus-visible:ring-cyan-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end pt-2">
-                  <Button
-                    type="submit"
-                    disabled={updateBusinessMutation.isPending}
-                    className="h-10 rounded-full bg-white px-6 text-xs font-semibold text-black hover:bg-slate-200 shadow-md transition"
-                  >
-                    {updateBusinessMutation.isPending ? "Persisting Business Profile…" : "Save Business Profile Changes"}
+                <div className="flex justify-end pt-2">
+                  <Button type="submit" disabled={updateBusinessMutation.isPending}>
+                    {updateBusinessMutation.isPending ? "Saving Business Profile..." : "Save Business Profile"}
                   </Button>
                 </div>
               </form>
             </CardContent>
           </Card>
-        </div>
+        )}
+
+        {/* Account Deletion Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Request Account Deletion</AlertDialogTitle>
+              <AlertDialogDescription>
+                Financial records, invoices, and statutory audit trails are preserved for compliance. Type{" "}
+                <strong className="font-mono text-foreground">DELETE</strong> to confirm your deletion request.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="del-reason">Reason (optional)</Label>
+                <Input
+                  id="del-reason"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Why are you closing your account?"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="del-confirm">Confirmation</Label>
+                <Input
+                  id="del-confirm"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="Type DELETE"
+                />
+              </div>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={deleteConfirmText !== "DELETE" || deleteRequestMutation.isPending}
+                onClick={() =>
+                  deleteRequestMutation.mutate({
+                    confirmation: "DELETE",
+                    reason: deleteReason.trim() || undefined,
+                  })
+                }
+              >
+                {deleteRequestMutation.isPending ? "Submitting..." : "Submit Deletion Request"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

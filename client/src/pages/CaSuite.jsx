@@ -550,73 +550,84 @@ export default function CaSuite() {
         </div>
 
         {/* ========================================================= */}
-        {/* MULTI-TAB NAVIGATION BAR (Redesigned Flex-Wrap Pills)      */}
+        {/* AUTONOMOUS CA SUITE DEDICATED SIDEBAR + WORKSPACE         */}
         {/* ========================================================= */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-          <div className="bg-card/90 border border-border/80 rounded-2xl p-2 shadow-lg backdrop-blur-xl">
-            <TabsList className="flex flex-wrap items-center gap-1.5 bg-transparent p-0 h-auto justify-start">
-              <TabsTrigger value="overview" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="grid gap-6 lg:grid-cols-[240px_1fr] items-start">
+          <aside className="rounded-2xl border border-border bg-card p-3 shadow-xs lg:sticky lg:top-6">
+            <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Autonomous CA
+            </p>
+            <TabsList className="flex flex-col items-stretch gap-1 bg-transparent p-0 h-auto w-full">
+              <span className="px-2.5 pt-2 pb-1 text-[10px] font-medium text-muted-foreground/80">Overview &amp; AI</span>
+              <TabsTrigger value="overview" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                 <Layers className="size-3.5 shrink-0"/>
                 <span>Overview</span>
               </TabsTrigger>
-              <TabsTrigger value="gstn-filing" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <FileCode className="size-3.5 shrink-0 text-emerald-500"/>
-                <span>GSTN JSON</span>
-              </TabsTrigger>
-              <TabsTrigger value="invoice-auditor" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Search className="size-3.5 shrink-0 text-blue-400"/>
-                <span>Invoice Auditor</span>
-              </TabsTrigger>
-              <TabsTrigger value="schedule-3" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Building2 className="size-3.5 shrink-0 text-sky-500"/>
-                <span>Schedule III</span>
-              </TabsTrigger>
-              <TabsTrigger value="ca-copilot" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Bot className="size-3.5 shrink-0 text-amber-500"/>
+              <TabsTrigger value="ca-copilot" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Bot className="size-3.5 shrink-0"/>
                 <span>AI CA Co-Pilot</span>
               </TabsTrigger>
-              <TabsTrigger value="advance-tax" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Calculator className="size-3.5 shrink-0 text-emerald-500"/>
-                <span>Advance Tax</span>
+
+              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">GST &amp; Direct Tax</span>
+              <TabsTrigger value="gstn-filing" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <FileCode className="size-3.5 shrink-0"/>
+                <span>GSTN JSON</span>
               </TabsTrigger>
-              <TabsTrigger value="msme-43bh" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <ShieldAlert className="size-3.5 shrink-0 text-rose-500"/>
-                <span>MSME 43B(h)</span>
-              </TabsTrigger>
-              <TabsTrigger value="gstr-2b" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <FileCheck className="size-3.5 shrink-0 text-cyan-500"/>
+              <TabsTrigger value="gstr-2b" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <FileCheck className="size-3.5 shrink-0"/>
                 <span>GSTR-2B ITC</span>
               </TabsTrigger>
-              <TabsTrigger value="tds-hub" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Coins className="size-3.5 shrink-0 text-amber-500"/>
+              <TabsTrigger value="advance-tax" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Calculator className="size-3.5 shrink-0"/>
+                <span>Advance Tax</span>
+              </TabsTrigger>
+              <TabsTrigger value="tds-hub" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Coins className="size-3.5 shrink-0"/>
                 <span>TDS Hub</span>
               </TabsTrigger>
-              <TabsTrigger value="tax-audit" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <FileSpreadsheet className="size-3.5 shrink-0 text-violet-500"/>
-                <span>Tax Audit 3CD</span>
-              </TabsTrigger>
-              <TabsTrigger value="founder-tax" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Wallet className="size-3.5 shrink-0 text-emerald-500"/>
+              <TabsTrigger value="founder-tax" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Wallet className="size-3.5 shrink-0"/>
                 <span>Founder Tax</span>
               </TabsTrigger>
-              <TabsTrigger value="notice-defense" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Scale className="size-3.5 shrink-0 text-rose-500"/>
-                <span>Notice Defense</span>
+
+              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">Audit &amp; Ledgers</span>
+              <TabsTrigger value="invoice-auditor" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Search className="size-3.5 shrink-0"/>
+                <span>Invoice Auditor</span>
               </TabsTrigger>
-              <TabsTrigger value="audit-prep" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <FileCheck className="size-3.5 shrink-0 text-emerald-400"/>
-                <span>Audit Prep</span>
+              <TabsTrigger value="msme-43bh" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <ShieldAlert className="size-3.5 shrink-0"/>
+                <span>MSME 43B(h)</span>
               </TabsTrigger>
-              <TabsTrigger value="books-cleanup" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Sparkles className="size-3.5 shrink-0 text-amber-400"/>
+              <TabsTrigger value="books-cleanup" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Sparkles className="size-3.5 shrink-0"/>
                 <span>Books Cleanup</span>
               </TabsTrigger>
-              <TabsTrigger value="roc-compliance" className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all hover:bg-accent/60">
-                <Building2 className="size-3.5 shrink-0 text-indigo-400"/>
-                <span>ROC & MCA</span>
+              <TabsTrigger value="audit-prep" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <FileCheck className="size-3.5 shrink-0"/>
+                <span>Audit Prep</span>
+              </TabsTrigger>
+
+              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">Statutory &amp; Defense</span>
+              <TabsTrigger value="schedule-3" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Building2 className="size-3.5 shrink-0"/>
+                <span>Schedule III</span>
+              </TabsTrigger>
+              <TabsTrigger value="tax-audit" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <FileSpreadsheet className="size-3.5 shrink-0"/>
+                <span>Tax Audit 3CD</span>
+              </TabsTrigger>
+              <TabsTrigger value="roc-compliance" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Building2 className="size-3.5 shrink-0"/>
+                <span>ROC &amp; MCA</span>
+              </TabsTrigger>
+              <TabsTrigger value="notice-defense" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Scale className="size-3.5 shrink-0"/>
+                <span>Notice Defense</span>
               </TabsTrigger>
             </TabsList>
-          </div>
+          </aside>
+          <div className="min-w-0 space-y-6">
 
           {/* ========================================================= */}
           {/* TAB 0: EXECUTIVE OVERVIEW                                 */}
@@ -2506,6 +2517,7 @@ Remarks: ${c.remarks}`).join("\n\n")}`;
               );
             })()}
           </TabsContent>
+          </div>
         </Tabs>
       </div>
     </DashboardLayout>);

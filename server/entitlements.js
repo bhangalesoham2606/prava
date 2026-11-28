@@ -38,6 +38,7 @@ const defaultPlans = [
     name: "Free",
     description: "Workspace foundation with limited document processing and GST preparation.",
     featureConfig: { GST_PREPARATION: true, AI_DOCUMENT_EXTRACTION: true, ADVANCED_RECONCILIATION: false, PROFESSIONAL_REVIEW: false },
+    priceMinor: null,
     documentLimit: 10,
     aiRequestLimit: 20,
     gstWorkflowLimit: 1,
@@ -45,10 +46,11 @@ const defaultPlans = [
     memberLimit: 1,
   },
   {
-    code: "starter",
-    name: "Starter",
-    description: "Configured plan for higher document volume, GST workflows, reconciliation, and reporting.",
+    code: "basic",
+    name: "Basic",
+    description: "Essential GST compliance, PaddleOCR extraction, reconciliation, and financial reporting.",
     featureConfig: { GST_PREPARATION: true, AI_DOCUMENT_EXTRACTION: true, ADVANCED_RECONCILIATION: true, PROFESSIONAL_REVIEW: false },
+    priceMinor: 250_000, // ₹2,500.00 in paise
     documentLimit: 500,
     aiRequestLimit: 500,
     gstWorkflowLimit: 10,
@@ -56,10 +58,11 @@ const defaultPlans = [
     memberLimit: 3,
   },
   {
-    code: "business",
-    name: "Business",
-    description: "Configured plan for high-volume financial operations, collaboration, and review workflows.",
+    code: "max",
+    name: "Max",
+    description: "Complete financial operations with high-volume OCR, CA review workflows, and multi-member access.",
     featureConfig: { GST_PREPARATION: true, AI_DOCUMENT_EXTRACTION: true, ADVANCED_RECONCILIATION: true, PROFESSIONAL_REVIEW: true },
+    priceMinor: 500_000, // ₹5,000.00 in paise
     documentLimit: 5_000,
     aiRequestLimit: 5_000,
     gstWorkflowLimit: 100,
@@ -100,7 +103,7 @@ export async function ensureDefaultPlans() {
     await db.insert(plans).values(missing.map(plan => ({
       ...plan,
       featureConfig: JSON.stringify(plan.featureConfig),
-      priceMinor: null,
+      priceMinor: plan.priceMinor ?? null,
       status: "active",
       billingPeriod: "monthly",
       currency: "INR",
@@ -227,13 +230,13 @@ export async function getBillingSnapshot(businessId) {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const starterPlan = {
+    const basicPlan = {
       id: 2,
-      code: "starter",
-      name: "Starter",
-      description: "Standard business workspace with automated financial preparation.",
+      code: "basic",
+      name: "Basic",
+      description: "Essential GST compliance, PaddleOCR extraction, reconciliation, and financial reporting.",
       featureConfig: JSON.stringify({ GST_PREPARATION: true, AI_DOCUMENT_EXTRACTION: true, ADVANCED_RECONCILIATION: true, PROFESSIONAL_REVIEW: false }),
-      priceMinor: 2900,
+      priceMinor: 250000,
       documentLimit: 500,
       aiRequestLimit: 500,
       gstWorkflowLimit: 10,
@@ -245,23 +248,26 @@ export async function getBillingSnapshot(businessId) {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const businessPlan = {
-      ...starterPlan,
+    const maxPlan = {
+      ...basicPlan,
       id: 3,
-      code: "business",
-      name: "Business",
-      description: "Configured plan for high-volume operations.",
+      code: "max",
+      name: "Max",
+      description: "Complete financial operations with high-volume OCR, CA review workflows, and multi-member access.",
       featureConfig: JSON.stringify({ GST_PREPARATION: true, AI_DOCUMENT_EXTRACTION: true, ADVANCED_RECONCILIATION: true, PROFESSIONAL_REVIEW: true }),
-      priceMinor: 7900,
+      priceMinor: 500000,
       documentLimit: 5000,
+      aiRequestLimit: 5000,
+      gstWorkflowLimit: 100,
+      storageLimitBytes: 26843545600,
       memberLimit: 10,
     };
-    const plansList = [freePlan, starterPlan, businessPlan];
+    const plansList = [freePlan, basicPlan, maxPlan];
     const workspace = inMemoryBusinesses.find(item => item.id === businessId);
     const planState = inMemoryBusinessPlans.get(businessId);
     const planSelected = planState?.planSelected ?? workspace?.planSelected !== false;
     const currentPlan = planSelected
-      ? plansList.find(plan => plan.id === planState?.planId) ?? businessPlan
+      ? plansList.find(plan => plan.id === planState?.planId) ?? maxPlan
       : freePlan;
     const currentPeriodStart = planState?.currentPeriodStart ?? new Date();
     const currentPeriodEnd = planState?.currentPeriodEnd ??
