@@ -21,12 +21,12 @@ const metricLabel = {
 
 function PaymentSafety() {
     return (
-        <section className="mt-8 rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-5">
+        <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-cyan-400" />
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
-                    <h2 className="text-sm font-medium text-white">Payments verified by Razorpay</h2>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    <h2 className="text-sm font-medium text-foreground">Payments verified by Razorpay</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         Paid plans activate only after Razorpay confirms a captured payment. Each payment covers the displayed plan period; plans do not auto-renew. UPI options, including Google Pay, depend on Razorpay account and device availability.
                     </p>
                 </div>
@@ -153,69 +153,66 @@ export default function Billing() {
         <DashboardLayout>
             <div className="mx-auto max-w-6xl py-2 space-y-6">
                 {/* Banner */}
-                <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 sm:p-8 shadow-xl">
-                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent pointer-events-none" />
+                <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
                     <div className="flex items-start justify-between gap-4">
                         <div>
-                            <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                                <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                                WORKSPACE BILLING & SUBSCRIPTIONS
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                                <span className="size-1.5 rounded-full bg-primary" />
+                                Workspace Billing &amp; Subscriptions
                             </span>
-                            <h1 className="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-white">
-                                Plans that control automation <span className="text-slate-400">before it runs</span>.
+                            <h1 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                                Plans that control automation <span className="text-muted-foreground font-normal">before it runs</span>.
                             </h1>
-                            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-400">
+                            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
                                 Feature access and usage are verified server-side before Prava consumes document-processing or compliance-workflow resources.
                             </p>
                         </div>
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white">
-                            <CreditCard className="size-5 text-cyan-400" />
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/50 text-primary">
+                            <CreditCard className="size-5" />
                         </div>
                     </div>
                 </section>
 
                 {businesses.isLoading ? (
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 text-xs text-slate-400">
+                    <div className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
                         Loading workspace…
                     </div>
                 ) : !business ? (
                     <>
-                        <section className="rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 text-xs text-slate-400">
+                        <section className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
                             Create a workspace before selecting a plan or configuring a verified payment method.
                         </section>
                         <PaymentSafety />
                     </>
                 ) : billing.isLoading ? (
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 text-xs text-slate-400">
+                    <div className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
                         Loading billing details…
                     </div>
                 ) : data ? (
                     <>
                         {!data.subscription.planSelected && (
-                            <section className="rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-5">
-                                <h2 className="text-sm font-semibold text-white">Choose a plan to activate your workspace</h2>
-                                <p className="mt-1 text-xs text-slate-300">Select Free, pay securely for a paid plan, or use a gift code. Workspace features stay locked until you finish selection.</p>
+                            <section className="rounded-2xl border border-primary/25 bg-primary/5 p-5">
+                                <h2 className="text-sm font-semibold text-foreground">Choose a plan to activate your workspace</h2>
+                                <p className="mt-1 text-xs text-muted-foreground">Select Free, pay securely for a paid plan, or use a gift code. Workspace features stay locked until you finish selection.</p>
                             </section>
                         )}
 
                         {/* Current Entitlement */}
-                        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-md">
-                            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
+                        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                                        <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                                        CURRENT ENTITLEMENT
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                                        Current Entitlement
                                     </span>
-                                    <h2 className="mt-2 text-xl font-medium text-white">{data.subscription.planSelected ? data.currentPlan.name : "No plan selected"}</h2>
-                                    <p className="mt-1 text-xs text-slate-400">
+                                    <h2 className="mt-2 text-xl font-semibold text-foreground">{data.subscription.planSelected ? data.currentPlan.name : "No plan selected"}</h2>
+                                    <p className="mt-1 text-xs text-muted-foreground">
                                         {data.subscription.planSelected
-                                            ? <>Status: <strong className="capitalize text-white font-medium">{data.subscription.status.replaceAll("_", " ")}</strong>. Plan changes take effect after verified payment or gift-code redemption.</>
+                                            ? <>Status: <strong className="capitalize text-foreground font-medium">{data.subscription.status.replaceAll("_", " ")}</strong>. Plan changes take effect after verified payment or gift-code redemption.</>
                                             : "Choose a plan below to unlock your workspace."}
                                     </p>
                                 </div>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-[#0E1424] px-3 py-1.5 text-xs font-medium text-cyan-300">
-                                    <ShieldCheck className="size-3.5 text-cyan-400" />
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium text-foreground">
+                                    <ShieldCheck className="size-3.5 text-primary" />
                                     Server-enforced
                                 </span>
                             </div>
@@ -224,10 +221,10 @@ export default function Billing() {
                                 {Object.entries(metricLabel).map(([metric, label]) => {
                                     const record = data.usage.find((item) => item.metric === metric);
                                     return (
-                                        <div key={metric} className="rounded-xl border border-white/[0.06] bg-[#0E1424] p-4">
-                                            <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">{label}</p>
-                                            <p className="mt-1.5 font-mono text-xl font-medium text-white">{record?.quantity ?? 0}</p>
-                                            <p className="mt-0.5 text-[10px] text-slate-400">Current billing period</p>
+                                        <div key={metric} className="rounded-xl border border-border bg-muted/40 p-4">
+                                            <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{label}</p>
+                                            <p className="mt-1.5 font-mono text-xl font-semibold text-foreground">{record?.quantity ?? 0}</p>
+                                            <p className="mt-0.5 text-[10px] text-muted-foreground">Current billing period</p>
                                         </div>
                                     );
                                 })}
@@ -237,14 +234,13 @@ export default function Billing() {
                         {/* Configured Plans */}
                         <section className="space-y-4">
                             <div>
-                                <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                                    <span className="size-1.5 rounded-full bg-cyan-400" />
-                                    CONFIGURED PLANS
+                                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                    Configured Plans
                                 </span>
-                                <h2 className="mt-2 text-lg font-medium text-white">Choose a plan</h2>
+                                <h2 className="mt-1 text-lg font-semibold text-foreground">Choose a plan</h2>
                             </div>
                             {!gateway.data?.enabled && (
-                                <p className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-xs text-amber-100">
+                                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                                     Secure checkout is not configured yet. A workspace owner can still choose Free or redeem a gift code.
                                 </p>
                             )}
@@ -260,50 +256,46 @@ export default function Billing() {
                                         return (
                                     <article
                                         key={plan.id}
-                                        className={`relative overflow-hidden rounded-2xl border p-6 transition-all ${
+                                        className={`rounded-2xl border p-6 transition-all bg-card shadow-xs ${
                                             plan.id === data.currentPlan.id
-                                                ? "border-cyan-500/50 bg-gradient-to-b from-[#0E1424] to-[#0B0F19] shadow-lg"
-                                                : "border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12]"
+                                                ? "border-primary ring-1 ring-primary/20"
+                                                : "border-border"
                                         }`}
                                     >
-                                        <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent pointer-events-none" />
                                         <div className="flex items-center justify-between">
-                                            <p className="text-sm font-medium text-white">{plan.name}</p>
+                                            <p className="text-base font-semibold text-foreground">{plan.name}</p>
                                             {plan.priceMinor != null ? (
-                                                <span className="font-mono text-xs font-medium text-white">
+                                                <span className="font-mono text-sm font-semibold text-foreground">
                                                     {formatMinorAmount(plan.priceMinor, plan.currency ?? currency, locale)} {plan.billingPeriod === "yearly" ? "/ yr" : plan.billingPeriod === "monthly" ? "/ mo" : "/ custom"}
                                                 </span>
                                             ) : (
-                                                <span className="text-xs font-medium text-slate-300">{plan.code === "free" ? "Free" : "Contact us"}</span>
+                                                <span className="text-xs font-medium text-muted-foreground">{plan.code === "free" ? "Free" : "Contact us"}</span>
                                             )}
                                         </div>
-                                        <p className="mt-3 text-xs leading-relaxed text-slate-400">{plan.description}</p>
-                                        <div className="mt-5 space-y-2 text-xs text-slate-400">
+                                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{plan.description}</p>
+                                        <div className="mt-5 space-y-2 text-xs text-muted-foreground">
                                             <p className="flex items-center gap-2">
-                                                <CheckCircle2 className="size-3.5 text-cyan-400" />
+                                                <CheckCircle2 className="size-3.5 text-primary" />
                                                 {plan.documentLimit ?? "Configured"} documents / month (PaddleOCR)
                                             </p>
                                             <p className="flex items-center gap-2">
-                                                <CheckCircle2 className="size-3.5 text-cyan-400" />
+                                                <CheckCircle2 className="size-3.5 text-primary" />
                                                 {plan.aiRequestLimit ?? "Configured"} AI assistant requests
                                             </p>
                                             <p className="flex items-center gap-2">
-                                                <CheckCircle2 className="size-3.5 text-cyan-400" />
+                                                <CheckCircle2 className="size-3.5 text-primary" />
                                                 {plan.gstWorkflowLimit ?? "Configured"} GST &amp; compliance workflows
                                             </p>
                                             <p className="flex items-center gap-2">
-                                                <CheckCircle2 className="size-3.5 text-cyan-400" />
+                                                <CheckCircle2 className="size-3.5 text-primary" />
                                                 {plan.memberLimit} workspace members
                                             </p>
                                         </div>
                                         <Button
+                                            variant={current ? "secondary" : "default"}
                                             disabled={current || freeDowngrade || (plan.code !== "free" && !priceConfigured) || (canPay && (!gateway.data?.enabled || createOrder.isPending)) || busy}
                                             onClick={() => canChooseFree ? selectFreePlan.mutate() : canPay ? createOrder.mutate(plan.id) : null}
-                                            className={`mt-6 w-full rounded-full text-xs font-medium ${
-                                                current
-                                                    ? "bg-white text-black opacity-100 cursor-default"
-                                                    : "border border-white/[0.08] bg-white/[0.03] text-slate-200"
-                                            }`}
+                                            className="mt-6 w-full text-xs font-medium"
                                         >
                                             {current
                                                 ? "Current plan"
@@ -319,16 +311,16 @@ export default function Billing() {
                                         );
                                 })}
                             </div>
-                            <section className="rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-5">
+                            <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
                                 <div className="flex items-start gap-3">
-                                    <Gift className="mt-0.5 size-4 text-cyan-400" />
+                                    <Gift className="mt-0.5 size-4 text-primary" />
                                     <div className="flex-1">
-                                        <h3 className="text-sm font-medium text-white">Have a gift code?</h3>
-                                        <p className="mt-1 text-xs text-slate-400">GANPATIBAPPA can activate one paid plan once for this workspace.</p>
+                                        <h3 className="text-sm font-medium text-foreground">Have a gift code?</h3>
+                                        <p className="mt-1 text-xs text-muted-foreground">GANPATIBAPPA can activate one paid plan once for this workspace.</p>
                                         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.2fr_auto]">
                                             <select
                                                 aria-label="Gift plan"
-                                                className="h-10 rounded-xl border border-white/[0.08] bg-[#0B0F19] px-3 text-sm text-white"
+                                                className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
                                                 value={giftPlanId || data.plans.find((plan) => plan.code !== "free")?.id || ""}
                                                 onChange={(event) => setGiftPlanId(event.target.value)}
                                             >

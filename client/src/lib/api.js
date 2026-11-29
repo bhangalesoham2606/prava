@@ -235,6 +235,15 @@ export const api = {
     revokeInvitation: (body) => apiFetch("/admin/revoke-invitation", { method: "POST", body: JSON.stringify(body) }),
     rotatePassword: (body) => apiFetch("/admin/rotate-password", { method: "POST", body: JSON.stringify(body) }),
     auditLog: (params) => apiFetch("/admin/audit-log", { method: "POST", body: JSON.stringify(params || {}) }),
+    users: (params) => {
+      const q = new URLSearchParams();
+      if (params?.search) q.set("search", params.search);
+      if (params?.role) q.set("role", params.role);
+      const qs = q.toString() ? `?${q.toString()}` : "";
+      return apiFetch(`/admin/users${qs}`);
+    },
+    setUserStatus: (userId, body) => apiFetch(`/admin/users/${userId}/status`, { method: "POST", body: JSON.stringify(body) }),
+    updateBusiness: (businessId, body) => apiFetch(`/admin/businesses/${businessId}/update`, { method: "POST", body: JSON.stringify(body) }),
     gstSubmissions: (params) => apiFetch("/admin/gst-submissions", { method: "POST", body: JSON.stringify(params || {}) }),
     exportGstSubmissions: (params) => apiFetch("/admin/export-gst-submissions", { method: "POST", body: JSON.stringify(params || {}) }),
     rejectGstSubmission: (body) => apiFetch("/admin/reject-gst-submission", { method: "POST", body: JSON.stringify(body) }),

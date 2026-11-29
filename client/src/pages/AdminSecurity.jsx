@@ -23,6 +23,22 @@ export default function AdminSecurity() {
     const [newPassword, setNewPassword] = useState("");
     const [search, setSearch] = useState("");
     const [actionFilter, setActionFilter] = useState("all");
+    const [userSearch, setUserSearch] = useState("");
+    const [userRoleFilter, setUserRoleFilter] = useState("all");
+    const usersQuery = useQuery({
+      queryKey: ["admin", "users", userSearch, userRoleFilter],
+      queryFn: () => api.admin.users({ search: userSearch || undefined, role: userRoleFilter === "all" ? undefined : userRoleFilter }),
+      retry: false,
+    });
+    const setUserStatus = useMutation({
+      mutationFn: ({ userId, status }) => api.admin.setUserStatus(userId, { status }),
+      onSuccess: (res) => {
+        toast.success(`User #${res.userId} marked as ${res.status}.`);
+        queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+        queryClient.invalidateQueries({ queryKey: ["admin", "auditLog"] });
+      },
+      onError: (error) => toast.error(error.message),
+    });
     const audit = useQuery({
     queryKey: ["admin", "auditLog", search, actionFilter],
     queryFn: () => api.admin.auditLog({  search: search || undefined, action: actionFilter === "all" ? undefined : actionFilter, limit: 50  }),
@@ -320,6 +336,105 @@ export default function AdminSecurity() {
                 No invitations have been prepared.
               </p>)}
           </div>
+        </section>
+
+        {/* User Directory & Account Governance */}
+        <section className="rounded-2xl border border-border/60 bg-card/60 p-6 shadow-sm backdrop-blur-xl">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">User Management</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Search platform accounts, filter by role, and activate, suspend, or soft-delete accounts safely.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search name, email, phone..."
+                className="w-56 text-xs"
+              />
+              <Select value={userRoleFilter} onValueChange={setUserRoleFilter}>
+                <SelectTrigger className="w-36 text-xs">
+                  <SelectValue placeholder="All roles" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All roles</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="ca">CA</SelectItem>
+                  <SelectItem value="user">Business User</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {usersQuery.isLoading ? (
+            <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-primary" />
+              Loading users…
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="border-b border-border/60 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2.5 font-semibold">User</th>
+                    <th className="px-3 py-2.5 font-semibold">Role</th>
+                    <th className="px-3 py-2.5 font-semibold">Status</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(usersQuery.data?.users || []).map((u) => (
+                    <tr key={u.id} className="border-b border-border/40 last:border-none">
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-foreground">{u.name || "User"}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">{u.email || u.phone || `#${u.id}`}</div>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono uppercase text-muted-foreground">{u.role}</td>
+                      <td className="px-3 py-2.5 font-mono text-muted-foreground">{u.status}</td>
+                      <td className="px-3 py-2.5 text-right space-x-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={setUserStatus.isPending}
+                          onClick={() => setUserStatus.mutate({ userId: u.id, status: "active" })}
+                          className="h-7 px-2.5 text-[11px]"
+                        >
+                          Activate
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={setUserStatus.isPending}
+                          onClick={() => setUserStatus.mutate({ userId: u.id, status: "suspended" })}
+                          className="h-7 px-2.5 text-[11px] text-amber-600"
+                        >
+                          Suspend
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={setUserStatus.isPending}
+                          onClick={() => setUserStatus.mutate({ userId: u.id, status: "soft_deleted" })}
+                          className="h-7 px-2.5 text-[11px] text-destructive"
+                        >
+                          Soft Delete
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!usersQuery.data?.users?.length && (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
+                        No users match the current filter.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </div>
     </AdminLayout>);
