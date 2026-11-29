@@ -74,7 +74,7 @@ export default function WorkspaceApp() {
               <Route path="/ca/tasks">{() => <DeferredPage component={CaTasks}/>}</Route>
               <Route path="/ca/requests">{() => <DeferredPage component={CaRequests}/>}</Route>
               <Route path="/ca/profile">{() => <DeferredPage component={CaProfile}/>}</Route>
-              <Route path="/admin/login">{() => <DeferredPage component={Login}/>}</Route>
+              <Route path="/admin/login">{() => <DeferredPage component={AdminLogin}/>}</Route>
               <Route path="/admin">{() => <DeferredPage component={AdminDashboard}/>}</Route>
               <Route path="/admin/dashboard">{() => <DeferredPage component={AdminDashboard}/>}</Route>
               <Route path="/admin/analytics">{() => <DeferredPage component={AdminDashboard}/>}</Route>

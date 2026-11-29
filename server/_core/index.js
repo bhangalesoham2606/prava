@@ -52,6 +52,13 @@ async function findAvailablePort(startPort = 3000) {
 // them against the deployed checkout rather than against dist/.
 const MIGRATIONS_FOLDER = path.resolve(process.cwd(), "drizzle");
 
+// Health-check view of what boot achieved. Codes only: no messages, hosts or
+// credentials, so /api/ready stays safe to expose publicly.
+const startupState = {
+  migrations: "pending",
+  migrationsErrorCode: null,
+};
+
 /**
  * Production migrates on boot so a service created from the Render Dashboard
  * (which has no preDeployCommand) cannot start against a drifted schema.
@@ -77,6 +84,7 @@ function redactDatabaseDetails(message) {
 
 async function applyStartupMigrations(db) {
   if (!startupMigrationsEnabled()) {
+    startupState.migrations = "skipped";
     console.log("[Migrations] Startup migrations are disabled for this environment.");
     return false;
   }
@@ -86,6 +94,7 @@ async function applyStartupMigrations(db) {
   }
   console.log(`[Migrations] Applying pending migrations from ${MIGRATIONS_FOLDER}`);
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  startupState.migrations = "applied";
   console.log("[Migrations] Database schema is up to date.");
   return true;
 }
@@ -105,6 +114,12 @@ async function startServer() {
     res.status(200).json({ status: "ok", uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000) });
   });
   app.get("/api/ready", async (_req, res) => {
+    const checks = {
+      database: "unknown",
+      schema: "unknown",
+      migrations: startupState.migrations,
+    };
+    if (startupState.migrationsErrorCode) checks.migrationsErrorCode = startupState.migrationsErrorCode;
     try {
       const db = await getDb();
       if (!db) {
@@ -115,14 +130,23 @@ async function startServer() {
           : res.status(200).json({ status: "ready", storage: "in-memory (development)" });
       }
       await db.execute(sql`select 1`);
+      checks.database = "ok";
       // Schema readiness: a deploy that skipped its migrations must fail here
       // rather than accept logins that cannot read users.accountStatus.
       await db.execute(sql`select id, accountStatus from users limit 1`);
+      checks.schema = "current";
+      if (startupState.migrations === "failed") {
+        // A partially applied migration leaves unknown drift behind: stay unready
+        // so the platform keeps traffic on the previous release.
+        return res.status(503).json({ status: "unavailable", checks });
+      }
       return res.status(200).json({ status: "ready", storage: "mysql", schema: "current" });
     } catch (error) {
       // Connectivity or schema failure: report unready and log a redacted reason.
+      if (checks.database !== "ok") checks.database = "unreachable";
+      else checks.schema = "missing";
       console.error("[Ready] Readiness check failed:", redactDatabaseDetails(error.message));
-      return res.status(503).json({ status: "unavailable" });
+      return res.status(503).json({ status: "unavailable", checks });
     }
   });
   // Configure body parser with larger size limit for file uploads
@@ -217,6 +241,8 @@ async function startServer() {
         // Stay alive so /api/ready reports 503: the platform health check then
         // keeps traffic on the previous release instead of exposing users to a
         // half-migrated database.
+        startupState.migrations = "failed";
+        startupState.migrationsErrorCode = typeof error?.code === "string" ? error.code : "UNKNOWN";
         console.error("[Migrations] Startup migration failed:", redactDatabaseDetails(error.message));
       }
     }

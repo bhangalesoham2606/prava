@@ -16,7 +16,7 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
 
   const login = useMutation({
-    mutationFn: (body) => api.admin.login(body),
+    mutationFn: (body) => api.auth.adminLogin(body),
     onSuccess: () => {
       toast.success("Administrator session verified.");
       queryClient.invalidateQueries({ queryKey: ["auth"] });
