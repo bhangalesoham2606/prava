@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "../shared/_core/errors.js";
 import { sendError } from "./_core/middleware.js";
 
@@ -61,5 +61,68 @@ describe("Error payload contract", () => {
     sendError(res, new HttpError(401, "Unauthorized"), 401);
     expect(res.body.error).toEqual({ message: "Unauthorized" });
     expect("code" in res.body.error).toBe(false);
+  });
+
+  it("sanitizes Drizzle connection errors into a safe 503 without exposing raw SQL or params", () => {
+    const res = mockRes();
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const dbErr = new Error(
+        "Failed query: select `id`, `accountStatus` from `users` where `users`.`openId` = ? limit ? params: google_106553220280006595227,1"
+      );
+      dbErr.cause = Object.assign(new Error("Connection lost: The server closed the connection."), {
+        code: "PROTOCOL_CONNECTION_LOST",
+        fatal: true,
+      });
+
+      // Even when an auth route passes 401 fallback, connection errors surface as 503.
+      sendError(res, dbErr, 401);
+
+      expect(res.statusCode).toBe(503);
+      expect(res.body.error.message).toBe(
+        "Database service is temporarily unavailable. Please try again in a moment."
+      );
+      expect(res.body.error.message).not.toContain("Failed query");
+      expect(res.body.error.message).not.toContain("google_106553220280006595227");
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "[Database] Query failure:",
+        expect.objectContaining({ code: "PROTOCOL_CONNECTION_LOST" })
+      );
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+
+  it("sanitizes Drizzle SQL schema errors into a safe 500 without leaking table columns", () => {
+    const res = mockRes();
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const dbErr = new Error(
+        "Failed query: select `id`, `accountStatus` from `users` where `users`.`openId` = ? limit ? params: google_123,1"
+      );
+      dbErr.cause = Object.assign(new Error("Unknown column 'accountStatus' in 'field list'"), {
+        code: "ER_BAD_FIELD_ERROR",
+        errno: 1054,
+        sqlState: "42S22",
+        sqlMessage: "Unknown column 'accountStatus' in 'field list'",
+      });
+
+      sendError(res, dbErr, 401);
+
+      expect(res.statusCode).toBe(500);
+      expect(res.body.error.message).not.toContain("Failed query");
+      expect(res.body.error.message).not.toContain("accountStatus");
+      expect(res.body.error.message).not.toContain("google_123");
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "[Database] Query failure:",
+        expect.objectContaining({
+          code: "ER_BAD_FIELD_ERROR",
+          errno: 1054,
+          sqlState: "42S22",
+        })
+      );
+    } finally {
+      consoleSpy.mockRestore();
+    }
   });
 });

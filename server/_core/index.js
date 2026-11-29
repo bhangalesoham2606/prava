@@ -247,7 +247,12 @@ async function startServer() {
     deadline.unref();
     server.close(async () => {
       try {
-        if (dbPool && typeof dbPool.end === "function") await dbPool.end();
+        const poolClient = dbPool?.$client;
+        if (poolClient && typeof poolClient.end === "function") {
+          await poolClient.end();
+        } else if (dbPool && typeof dbPool.end === "function") {
+          await dbPool.end();
+        }
         console.log("[Server] Database pool closed during shutdown");
       } catch (error) {
         console.error("[Server] Error closing the database pool:", error.message);

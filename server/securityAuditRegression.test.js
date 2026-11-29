@@ -1,9 +1,11 @@
 import express from "express";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { COOKIE_NAME } from "../shared/const.js";
+import { authenticate } from "./_core/middleware.js";
 import { registerStorageProxy } from "./_core/storageProxy.js";
 import { createAttemptTracker } from "./_core/security.js";
-import { sdk } from "./_core/sdk.js";
+import { __resetLastSignInTouchForTest, sdk, touchLastSignedInThrottled } from "./_core/sdk.js";
+import authRouter from "./routes/auth.js";
 import { getLiveWorkspaceContext } from "./assistant.js";
 import { askCaCopilotRag } from "./caEngine.js";
 import { changePassword } from "./controllers/user.controller.js";
@@ -12,6 +14,7 @@ import {
   inMemoryBusinesses,
   inMemoryBusinessMembers,
   upsertUser,
+  withTransientDbRetry,
 } from "./db.js";
 import { getGstFilingWorkbench } from "./gstFiling.js";
 import { inMemoryDocuments } from "./operations.js";
@@ -27,6 +30,8 @@ import {
   __clearRemindersForTest,
   scheduleReminder,
 } from "./services/reminderService.js";
+import { createMockGoogleIdToken } from "./services/googleAuth.service.js";
+import { isSessionTokenRevoked } from "./services/session.service.js";
 
 const USER_A = {
   id: 9001,
@@ -374,5 +379,166 @@ describe("Security & Reliability Audit Regression Suite", () => {
     // Recording a new client after expiry prunes expired entries safely
     tracker.recordFailure(req3);
     expect(tracker.canAttempt(req2)).toBe(true);
+  });
+
+  it("retries transient MySQL socket drops once but fails fast on non-transient SQL errors", async () => {
+    let transientCalls = 0;
+    const recovered = await withTransientDbRetry(async () => {
+      transientCalls += 1;
+      if (transientCalls === 1) {
+        const err = new Error("Failed query: select * from users");
+        err.cause = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+        throw err;
+      }
+      return { id: 1, openId: "recovered" };
+    });
+    expect(transientCalls).toBe(2);
+    expect(recovered.openId).toBe("recovered");
+
+    let sqlCalls = 0;
+    await expect(
+      withTransientDbRetry(async () => {
+        sqlCalls += 1;
+        const err = new Error("Failed query: select missing");
+        err.cause = Object.assign(new Error("Unknown column"), { code: "ER_BAD_FIELD_ERROR" });
+        throw err;
+      })
+    ).rejects.toThrow("Failed query: select missing");
+    expect(sqlCalls).toBe(1);
+  });
+
+  it("throttles lastSignedIn background writes across rapid requests and retries after window or failure", async () => {
+    __resetLastSignInTouchForTest();
+    let upsertCalls = 0;
+    const upsertMock = async () => {
+      upsertCalls += 1;
+    };
+
+    const t0 = 1_700_000_000_000;
+    expect(touchLastSignedInThrottled("user-throttle-1", new Date(t0), { upsert: upsertMock, now: t0 })).toBe(true);
+    expect(touchLastSignedInThrottled("user-throttle-1", new Date(t0 + 1000), { upsert: upsertMock, now: t0 + 1000 })).toBe(false);
+    expect(upsertCalls).toBe(1);
+
+    // After 11 minutes, it updates again
+    expect(
+      touchLastSignedInThrottled("user-throttle-1", new Date(t0 + 11 * 60_000), {
+        upsert: upsertMock,
+        now: t0 + 11 * 60_000,
+      })
+    ).toBe(true);
+    expect(upsertCalls).toBe(2);
+
+    // A rejected background upsert resets the cooldown so the next request can retry
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const failingUpsert = async () => {
+        throw new Error("Transient DB write error");
+      };
+      expect(touchLastSignedInThrottled("user-fail-retry", new Date(t0), { upsert: failingUpsert, now: t0 })).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(touchLastSignedInThrottled("user-fail-retry", new Date(t0 + 50), { upsert: upsertMock, now: t0 + 50 })).toBe(true);
+    } finally {
+      warnSpy.mockRestore();
+      __resetLastSignInTouchForTest();
+    }
+  });
+
+  it("returns 503 on /api/auth/me when authenticateRequest fails due to DB unavailability instead of { data: null }", async () => {
+    const app = express();
+    app.use("/api", authenticate);
+    app.use("/api/auth", authRouter);
+
+    const localServer = await new Promise(resolve => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const localUrl = `http://127.0.0.1:${localServer.address().port}`;
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const authSpy = vi.spyOn(sdk, "authenticateRequest");
+
+    try {
+      // Transient DB error -> must return 503, not 200 { data: null }
+      const dbErr = new Error("Failed query: select * from users where openId = ?");
+      dbErr.cause = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+      authSpy.mockRejectedValueOnce(dbErr);
+
+      const outageResp = await fetch(`${localUrl}/api/auth/me`);
+      const outageBody = await outageResp.json();
+      expect(outageResp.status).toBe(503);
+      expect(outageBody.error.message).toBe("Database service is temporarily unavailable. Please try again in a moment.");
+
+      // Missing/invalid session -> still returns 200 { data: null }
+      const forbiddenErr = Object.assign(new Error("Missing session token"), { name: "HttpError", statusCode: 403 });
+      authSpy.mockRejectedValueOnce(forbiddenErr);
+
+      const unauthResp = await fetch(`${localUrl}/api/auth/me`);
+      const unauthBody = await unauthResp.json();
+      expect(unauthResp.status).toBe(200);
+      expect(unauthBody.data).toBeNull();
+    } finally {
+      authSpy.mockRestore();
+      errSpy.mockRestore();
+      await new Promise(resolve => localServer.close(resolve));
+    }
+  });
+
+  it("sets persistent Max-Age session cookies on Google/OTP login and revokes + clears matching cookie attributes on logout", async () => {
+    const app = express();
+    app.set("trust proxy", 1);
+    app.use(express.json());
+    app.use("/api/auth", authRouter);
+
+    const localServer = await new Promise(resolve => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const localUrl = `http://127.0.0.1:${localServer.address().port}`;
+
+    try {
+      const credential = await createMockGoogleIdToken({
+        sub: "cookie-persist-sub-999",
+        email: "cookiepersist@example.com",
+        name: "Cookie Persist User",
+      });
+
+      const loginResp = await fetch(`${localUrl}/api/auth/google`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-Proto": "https",
+        },
+        body: JSON.stringify({ credential }),
+      });
+
+      expect(loginResp.status).toBe(200);
+      const setCookie = loginResp.headers.get("set-cookie") || "";
+      expect(setCookie).toContain(`${COOKIE_NAME}=`);
+      expect(setCookie).toMatch(/Max-Age=2592000/i);
+      expect(setCookie).toMatch(/HttpOnly/i);
+      expect(setCookie).toMatch(/SameSite=None/i);
+      expect(setCookie).toMatch(/Secure/i);
+      expect(setCookie).toMatch(/Path=\//i);
+
+      const cookiePair = setCookie.split(";")[0];
+      const issuedToken = cookiePair.slice(`${COOKIE_NAME}=`.length);
+      expect(isSessionTokenRevoked(issuedToken)).toBe(false);
+
+      const logoutResp = await fetch(`${localUrl}/api/auth/logout`, {
+        method: "POST",
+        headers: {
+          Cookie: cookiePair,
+          "X-Forwarded-Proto": "https",
+        },
+      });
+      expect(logoutResp.status).toBe(200);
+      const clearCookie = logoutResp.headers.get("set-cookie") || "";
+      expect(clearCookie).toContain(`${COOKIE_NAME}=;`);
+      expect(clearCookie).toMatch(/Max-Age=-1/i);
+      expect(clearCookie).toMatch(/SameSite=None/i);
+      expect(clearCookie).toMatch(/Secure/i);
+      expect(clearCookie).toMatch(/Path=\//i);
+      expect(isSessionTokenRevoked(issuedToken)).toBe(true);
+    } finally {
+      await new Promise(resolve => localServer.close(resolve));
+    }
   });
 });

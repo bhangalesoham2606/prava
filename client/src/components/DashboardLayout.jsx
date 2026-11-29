@@ -568,7 +568,7 @@ export default function DashboardLayout({ children }) {
             return DEFAULT_WIDTH;
         }
     });
-    const { loading, user, logout } = useAuth();
+    const { loading, user, error, refresh, logout } = useAuth();
 
     useEffect(() => {
         try {
@@ -577,6 +577,29 @@ export default function DashboardLayout({ children }) {
     }, [sidebarWidth]);
 
     if (loading) return <DashboardLayoutSkeleton />;
+
+    if (!user && error) {
+        return (
+            <div className="relative flex min-h-screen items-center justify-center bg-[#030712] p-4 text-white overflow-hidden">
+                <ElectricHorizonBackground variant="hero" />
+                <div className="brandgenie-card relative z-10 flex max-w-md w-full flex-col items-center gap-6 p-8 text-center shadow-2xl backdrop-blur-2xl">
+                    <PravaMark size="lg" />
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight text-white">Reconnecting to workspace</h1>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                            The server is temporarily unavailable or waking up. Your session has not been signed out.
+                        </p>
+                    </div>
+                    <button
+                        onClick={() => void refresh()}
+                        className="brandgenie-pill-primary w-full py-3 text-xs font-semibold"
+                    >
+                        <span>Retry Connection</span>
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (!user) {
         return (

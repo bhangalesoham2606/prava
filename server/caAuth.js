@@ -170,12 +170,16 @@ export async function signInCa(ctx, input) {
     });
   }
 
+  const expiresInMs = 12 * 60 * 60 * 1000;
   const token = await sdk.createSessionToken(user.openId, {
-    expiresInMs: 12 * 60 * 60 * 1000,
+    expiresInMs,
     name: user.name ?? "Chartered Accountant",
   });
 
-  ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+  ctx.res.cookie(COOKIE_NAME, token, {
+    ...getSessionCookieOptions(ctx.req),
+    maxAge: expiresInMs,
+  });
 
   return { success: true, redirectTo: "/ca/dashboard" };
 }

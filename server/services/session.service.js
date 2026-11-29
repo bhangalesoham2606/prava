@@ -1,3 +1,4 @@
+import { parse as parseCookieHeader } from "cookie";
 import { sdk } from "../_core/sdk.js";
 import { COOKIE_NAME } from "../../shared/const.js";
 import { getSessionCookieOptions } from "../_core/cookies.js";
@@ -35,7 +36,10 @@ export async function createAuthenticatedSession(ctx, user, options = {}) {
   userActiveTokens.get(user.openId).add(signature);
 
   if (ctx.res) {
-    ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+    ctx.res.cookie(COOKIE_NAME, token, {
+      ...getSessionCookieOptions(ctx.req),
+      maxAge: expiresInMs,
+    });
   }
 
   return token;
@@ -87,8 +91,10 @@ export function revokeAllUserSessions(openId, exceptToken = null) {
  */
 export function destroyAuthenticatedSession(ctx) {
   if (!ctx.req || !ctx.res) return;
+  const headerCookies = parseCookieHeader(ctx.req.headers?.cookie ?? "");
   const token =
     ctx.req.cookies?.[COOKIE_NAME] ||
+    headerCookies[COOKIE_NAME] ||
     (ctx.req.headers.authorization?.startsWith("Bearer ")
       ? ctx.req.headers.authorization.slice(7)
       : null);

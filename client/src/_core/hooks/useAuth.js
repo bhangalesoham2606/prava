@@ -12,11 +12,18 @@ export function useAuth(options) {
     queryFn: async () => {
       try {
         return await api.auth.me();
-      } catch {
-        return null;
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403) {
+          return null;
+        }
+        throw err;
       }
     },
-    retry: false,
+    retry: (failureCount, error) => {
+      if (error?.status === 401 || error?.status === 403) return false;
+      return failureCount < 2;
+    },
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 4000),
     refetchOnWindowFocus: false,
   });
 
@@ -52,13 +59,13 @@ export function useAuth(options) {
     try {
       if (meQuery.data) {
         localStorage.setItem("manus-runtime-user-info", JSON.stringify(meQuery.data));
-      } else {
+      } else if (meQuery.status === "success" && meQuery.data === null) {
         localStorage.removeItem("manus-runtime-user-info");
       }
     } catch {
       // Storage can be unavailable in private or embedded browser contexts.
     }
-  }, [meQuery.data]);
+  }, [meQuery.data, meQuery.status]);
 
   const state = useMemo(() => {
     const activeUser = meQuery.data ?? null;
@@ -78,7 +85,8 @@ export function useAuth(options) {
 
   useEffect(() => {
     if (!redirectOnUnauthenticated) return;
-    if (meQuery.isLoading || logoutMutation.isPending) return;
+    if (meQuery.isLoading || meQuery.isFetching || logoutMutation.isPending) return;
+    if (meQuery.error || meQuery.status !== "success") return;
     if (state.user) return;
     if (typeof window === "undefined") return;
     if (redirectPath && window.location.pathname === redirectPath) return;

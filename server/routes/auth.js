@@ -22,6 +22,9 @@ export const authRouter = Router();
 
 // Current User Session
 authRouter.get("/me", (req, res) => {
+  if (req.authError) {
+    return sendError(res, req.authError, 503);
+  }
   return sendData(res, req.user || null);
 });
 

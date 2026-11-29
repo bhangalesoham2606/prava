@@ -23,6 +23,13 @@ import { sendOtp, verifyOtpCode } from "./otpService.js";
 const LOCAL_ADMIN_EMAIL = "omambole2007@gmail.com";
 const loginAttempts = createAttemptTracker({ maxAttempts: 10, windowMs: 15 * 60 * 1000 });
 
+function setSessionCookie(ctx, token, maxAgeMs) {
+  ctx.res.cookie(COOKIE_NAME, token, {
+    ...getSessionCookieOptions(ctx.req),
+    maxAge: maxAgeMs,
+  });
+}
+
 export const adminLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1).max(256),
@@ -84,7 +91,7 @@ export async function signInLocalAdministrator(ctx, input) {
     expiresInMs: 8 * 60 * 60 * 1000,
     name: user.name ?? "Om Ambole (Admin)",
   });
-  ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+  setSessionCookie(ctx, token, 8 * 60 * 60 * 1000);
   return { success: true, role: "admin", redirectTo: "/admin/billing" };
 }
 
@@ -114,7 +121,7 @@ export async function signInUnified(ctx, input) {
       expiresInMs: 8 * 60 * 60 * 1000,
       name: "Om Ambole (Super Admin)",
     });
-    ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+    setSessionCookie(ctx, token, 8 * 60 * 60 * 1000);
     return {
       success: true,
       role: "admin",
@@ -145,7 +152,7 @@ export async function signInUnified(ctx, input) {
       expiresInMs: 30 * 24 * 60 * 60 * 1000,
       name: newUser.name,
     });
-    ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+    setSessionCookie(ctx, token, 30 * 24 * 60 * 60 * 1000);
 
     return {
       success: true,
@@ -178,7 +185,7 @@ export async function signInUnified(ctx, input) {
         expiresInMs: 30 * 24 * 60 * 60 * 1000,
         name: created.name,
       });
-      ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+      setSessionCookie(ctx, token, 30 * 24 * 60 * 60 * 1000);
 
       const userBusinesses = await getBusinessesForUser(created.id);
       const hasWorkspace = Boolean(userBusinesses && userBusinesses.length > 0);
@@ -225,7 +232,7 @@ export async function signInUnified(ctx, input) {
     expiresInMs: 30 * 24 * 60 * 60 * 1000,
     name: displayName,
   });
-  ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+  setSessionCookie(ctx, token, 30 * 24 * 60 * 60 * 1000);
 
   const userBusinesses = user.id ? await getBusinessesForUser(user.id) : [];
   const hasWorkspace = Boolean(userBusinesses && userBusinesses.length > 0);
@@ -279,7 +286,7 @@ export async function signInWithOtp(ctx, input) {
     expiresInMs: 30 * 24 * 60 * 60 * 1000,
     name: user.name || "Business User",
   });
-  ctx.res.cookie(COOKIE_NAME, token, getSessionCookieOptions(ctx.req));
+  setSessionCookie(ctx, token, 30 * 24 * 60 * 60 * 1000);
 
   const userBusinesses = user.id ? await getBusinessesForUser(user.id) : [];
   const hasWorkspace = Boolean(userBusinesses && userBusinesses.length > 0);

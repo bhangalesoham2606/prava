@@ -116,25 +116,14 @@ export default function Login() {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
-  // Clear stale cached auth tokens and sessions on initial login page mount
-  useEffect(() => {
-    try {
-      sessionStorage.clear();
-      localStorage.removeItem("manus-runtime-user-info");
-      localStorage.removeItem("prava-active-business-id");
-      document.cookie = `${COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
-      document.cookie = "app_session_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-      document.cookie = "manus-cookie=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-    } catch {}
-
-    void queryClient.clear();
-    api.auth.logout().catch(() => {});
-  }, []);
-
   // Auth Completion Handler
   const handleAuthComplete = (data) => {
     setErrorMessage("");
     setSuccessMessage("");
+    try {
+      sessionStorage.removeItem("manus-cookie");
+      localStorage.removeItem("manus-runtime-user-info");
+    } catch {}
     if (data.token) {
       try {
         sessionStorage.setItem("manus-cookie", `${COOKIE_NAME}=${data.token}; path=/;`);

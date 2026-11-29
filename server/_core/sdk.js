@@ -6,6 +6,43 @@ import { SignJWT, jwtVerify } from "jose";
 import * as db from "../db.js";
 import { ENV } from "./env.js";
 
+const LAST_SIGNIN_TOUCH_INTERVAL_MS = 10 * 60 * 1000;
+const MAX_LAST_SIGNIN_CACHE = 10_000;
+const lastSignInTouchAt = new Map();
+
+export function touchLastSignedInThrottled(openId, signedInAt = new Date(), { upsert = db.upsertUser, now = Date.now() } = {}) {
+  if (!openId) return false;
+  const previousTouch = lastSignInTouchAt.get(openId);
+  if (typeof previousTouch === "number" && now - previousTouch < LAST_SIGNIN_TOUCH_INTERVAL_MS) {
+    return false;
+  }
+
+  if (lastSignInTouchAt.size >= MAX_LAST_SIGNIN_CACHE && !lastSignInTouchAt.has(openId)) {
+    const oldestKey = lastSignInTouchAt.keys().next().value;
+    if (oldestKey !== undefined) lastSignInTouchAt.delete(oldestKey);
+  }
+  lastSignInTouchAt.set(openId, now);
+
+  void Promise.resolve(
+    upsert({
+      openId,
+      lastSignedIn: signedInAt,
+    })
+  ).catch((err) => {
+    // Allow retry on the next request if the background write failed.
+    if (lastSignInTouchAt.get(openId) === now) {
+      lastSignInTouchAt.delete(openId);
+    }
+    console.warn("[Auth] Background lastSignedIn update skipped:", err?.message || err);
+  });
+
+  return true;
+}
+
+export function __resetLastSignInTouchForTest() {
+  lastSignInTouchAt.clear();
+}
+
 // Utility function
 const isNonEmptyString = (value) =>
   typeof value === "string" && value.length > 0;
@@ -274,10 +311,7 @@ class SDKServer {
       throw ForbiddenError("User not found");
     }
 
-    await db.upsertUser({
-      openId: user.openId,
-      lastSignedIn: signedInAt,
-    });
+    touchLastSignedInThrottled(user.openId, signedInAt);
 
     return user;
   }

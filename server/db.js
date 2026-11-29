@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import { createPool } from "mysql2/promise";
 import {
   businessMembers,
   businesses,
@@ -19,6 +20,33 @@ import path from "node:path";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 let _db = null;
+let _pool = null;
+
+const TRANSIENT_SOCKET_ERROR_CODES = new Set([
+  "PROTOCOL_CONNECTION_LOST",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+]);
+
+function isTransientSocketError(error) {
+  const code = error?.cause?.code || error?.code;
+  return Boolean(code && TRANSIENT_SOCKET_ERROR_CODES.has(code));
+}
+
+/**
+ * Retries idempotent DB reads once when a pooled MySQL socket drops unexpectedly.
+ */
+export async function withTransientDbRetry(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isTransientSocketError(error)) {
+      throw error;
+    }
+    return await operation();
+  }
+}
 
 const DB_STATE_FILE = path.resolve(process.cwd(), ".storage_cache", "in_memory_db_state.json");
 
@@ -216,7 +244,16 @@ loadDbStateFromDisk();
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
-    _db = drizzle(assertMysqlDatabaseUrl(process.env.DATABASE_URL));
+    const uri = assertMysqlDatabaseUrl(process.env.DATABASE_URL);
+    _pool = createPool({
+      uri,
+      waitForConnections: true,
+      connectionLimit: 10,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10_000,
+      connectTimeout: 10_000,
+    });
+    _db = drizzle(_pool);
   }
   // Production must never silently fall back to the JSON-file store. Boot-time
   // validation normally prevents this; this is defence in depth for any code
@@ -388,14 +425,16 @@ export async function getUserByIdentifier(identifier) {
     return null;
   }
 
-  const byEmail = await db.select().from(users).where(eq(users.email, lower)).limit(1);
-  if (byEmail[0]) return byEmail[0];
+  return await withTransientDbRetry(async () => {
+    const byEmail = await db.select().from(users).where(eq(users.email, lower)).limit(1);
+    if (byEmail[0]) return byEmail[0];
 
-  if (digits.length >= 10) {
-    const byPhone = await db.select().from(users).where(eq(users.phone, normalizePhone(raw))).limit(1);
-    if (byPhone[0]) return byPhone[0];
-  }
-  return null;
+    if (digits.length >= 10) {
+      const byPhone = await db.select().from(users).where(eq(users.phone, normalizePhone(raw))).limit(1);
+      if (byPhone[0]) return byPhone[0];
+    }
+    return null;
+  });
 }
 
 export async function registerUser({ name, email, phone, password, role = "owner", companyName = "" }) {
@@ -464,7 +503,9 @@ export async function getUserByOpenId(openId) {
     }
     return null;
   }
-  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+  const result = await withTransientDbRetry(() =>
+    db.select().from(users).where(eq(users.openId, openId)).limit(1)
+  );
   return result[0] || null;
 }
 
@@ -474,7 +515,9 @@ export async function getUserById(userId) {
   if (!db) {
     return Array.from(inMemoryUsers.values()).find(user => user.id === userId) || null;
   }
-  const result = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const result = await withTransientDbRetry(() =>
+    db.select().from(users).where(eq(users.id, userId)).limit(1)
+  );
   return result[0] || null;
 }
 
@@ -527,7 +570,9 @@ export async function getUserByEmail(email, { autoCreate = false } = {}) {
     }
     return null;
   }
-  const result = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
+  const result = await withTransientDbRetry(() =>
+    db.select().from(users).where(eq(users.email, normalized)).limit(1)
+  );
   return result[0] || null;
 }
 
