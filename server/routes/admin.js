@@ -16,13 +16,40 @@ import {
   caAssignmentSchema,
   grantCaAccess,
   grantCaAccessSchema,
-  listAllCas,
   resetCaPassword,
   resetCaPasswordSchema,
   unassignCaFromBusiness,
   updateCaStatus,
   updateCaStatusSchema,
 } from "../caManagement.js";
+import {
+  adminBusinessQuerySchema,
+  adminBusinessStatusSchema,
+  adminUserQuerySchema,
+  adminUserStatusSchema,
+  createAdminBusiness,
+  createAdminBusinessSchema,
+  createAdminUser,
+  createAdminUserSchema,
+  deactivateAdminBusiness,
+  deleteAdminUser,
+  getAdminBusinessDetail as getGovernanceBusinessDetail,
+  getAdminDashboard,
+  getAdminUserDetail,
+  listAdminBusinesses,
+  listAdminUsers,
+  listCaDirectory,
+  recordCaVerification,
+  setAdminBusinessStatus,
+  setAdminUserStatus,
+  updateAdminBusiness,
+  updateAdminBusinessSchema,
+  updateAdminUser,
+  updateAdminUserSchema,
+  updateCaProfessionalDetails,
+  updateCaProfessionalSchema,
+  verifyCaSchema,
+} from "../adminManagement.js";
 import {
   getAdminBillingOverview,
   planUpdateSchema,
@@ -205,10 +232,30 @@ router.post("/update-integration-settings", async (req, res) => {
 // CA Management (Admin)
 router.get("/cas", async (_req, res) => {
   try {
-    const result = await listAllCas();
+    const result = await listCaDirectory();
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
+  }
+});
+
+router.post("/cas/verify", async (req, res) => {
+  try {
+    const parsed = verifyCaSchema.parse(req.body ?? {});
+    const result = await recordCaVerification(req.user.id, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.post("/cas/update", async (req, res) => {
+  try {
+    const parsed = updateCaProfessionalSchema.parse(req.body ?? {});
+    const result = await updateCaProfessionalDetails(req.user.id, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
   }
 });
 
@@ -277,46 +324,141 @@ router.get("/overview", async (_req, res) => {
   }
 });
 
-router.get("/businesses", async (req, res) => {
+// Administration dashboard: every figure is a database aggregate.
+router.get("/dashboard", async (_req, res) => {
   try {
-    const { getAdminBusinessesList } = await import("../services/adminPlatformService.js");
-    const list = await getAdminBusinessesList({
-      search: req.query.search || "",
-      status: req.query.status || "all",
-      country: req.query.country || "all",
-    });
-    return sendData(res, list);
+    const dashboard = await getAdminDashboard();
+    return sendData(res, dashboard);
   } catch (error) {
     return sendError(res, error);
   }
 });
 
-router.get("/businesses/:id", async (req, res) => {
+// User management
+router.get("/users", async (req, res) => {
   try {
-    const businessId = z.coerce.number().int().positive().parse(req.params.id);
-    const { getAdminBusinessDetail } = await import("../services/adminPlatformService.js");
-    const detail = await getAdminBusinessDetail(businessId);
+    const parsed = adminUserQuerySchema.parse(req.query);
+    const result = await listAdminUsers(parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.post("/users", async (req, res) => {
+  try {
+    const parsed = createAdminUserSchema.parse(req.body ?? {});
+    const result = await createAdminUser(req.user.id, parsed);
+    return sendData(res, result, 201);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.get("/users/:id", async (req, res) => {
+  try {
+    const userId = z.coerce.number().int().positive().parse(req.params.id);
+    const detail = await getAdminUserDetail(userId);
     return sendData(res, detail);
   } catch (error) {
     return sendError(res, error, 400);
   }
 });
 
+const updateUserHandler = async (req, res) => {
+  try {
+    const userId = z.coerce.number().int().positive().parse(req.params.id);
+    const parsed = updateAdminUserSchema.parse(req.body ?? {});
+    const result = await updateAdminUser(req.user.id, userId, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+};
+router.patch("/users/:id", updateUserHandler);
+router.post("/users/:id/update", updateUserHandler);
+
+router.post("/users/:id/status", async (req, res) => {
+  try {
+    const userId = z.coerce.number().int().positive().parse(req.params.id);
+    const parsed = adminUserStatusSchema.parse(req.body ?? {});
+    const result = await setAdminUserStatus(req.user.id, userId, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.delete("/users/:id", async (req, res) => {
+  try {
+    const userId = z.coerce.number().int().positive().parse(req.params.id);
+    const result = await deleteAdminUser(req.user.id, userId);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+// Business management
+router.get("/businesses", async (req, res) => {
+  try {
+    const parsed = adminBusinessQuerySchema.parse(req.query);
+    const list = await listAdminBusinesses(parsed);
+    return sendData(res, list);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.post("/businesses", async (req, res) => {
+  try {
+    const parsed = createAdminBusinessSchema.parse(req.body ?? {});
+    const result = await createAdminBusiness(req.user.id, parsed);
+    return sendData(res, result, 201);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.get("/businesses/:id", async (req, res) => {
+  try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
+    const detail = await getGovernanceBusinessDetail(businessId);
+    return sendData(res, detail);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+const updateBusinessHandler = async (req, res) => {
+  try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
+    const parsed = updateAdminBusinessSchema.parse(req.body ?? {});
+    const result = await updateAdminBusiness(req.user.id, businessId, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+};
+router.patch("/businesses/:id", updateBusinessHandler);
+router.post("/businesses/:id/update", updateBusinessHandler);
+
 router.post("/businesses/:id/status", async (req, res) => {
   try {
     const businessId = z.coerce.number().int().positive().parse(req.params.id);
-    const bodySchema = z.object({
-      status: z.enum(["active", "suspended"]),
-      reason: z.string().trim().max(500).optional().default(""),
-    });
-    const parsed = bodySchema.parse(req.body ?? {});
-    const { setBusinessAccountStatus } = await import("../services/adminPlatformService.js");
-    const result = await setBusinessAccountStatus(
-      req.user.id,
-      businessId,
-      parsed.status,
-      parsed.reason
-    );
+    const parsed = adminBusinessStatusSchema.parse(req.body ?? {});
+    const result = await setAdminBusinessStatus(req.user.id, businessId, parsed);
+    return sendData(res, result);
+  } catch (error) {
+    return sendError(res, error, 400);
+  }
+});
+
+router.delete("/businesses/:id", async (req, res) => {
+  try {
+    const businessId = z.coerce.number().int().positive().parse(req.params.id);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.slice(0, 500) : "";
+    const result = await deactivateAdminBusiness(req.user.id, businessId, reason);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error, 400);
@@ -354,58 +496,6 @@ router.get("/analytics", async (_req, res) => {
     return sendData(res, analytics);
   } catch (error) {
     return sendError(res, error);
-  }
-});
-
-router.get("/users", async (req, res) => {
-  try {
-    const { getAdminUsersList } = await import("../services/adminPlatformService.js");
-    const result = await getAdminUsersList({
-      search: req.query.search || "",
-      role: req.query.role || "all",
-      limit: req.query.limit,
-      offset: req.query.offset,
-    });
-    return sendData(res, result);
-  } catch (error) {
-    return sendError(res, error);
-  }
-});
-
-router.post("/users/:id/status", async (req, res) => {
-  try {
-    const targetUserId = z.coerce.number().int().positive().parse(req.params.id);
-    const parsed = z.object({
-      status: z.enum(["active", "deactivated", "suspended", "soft_deleted"]),
-      reason: z.string().trim().max(500).optional().default(""),
-    }).parse(req.body ?? {});
-    const { setUserAccountStatus } = await import("../services/adminPlatformService.js");
-    const result = await setUserAccountStatus(req.user.id, targetUserId, parsed.status, parsed.reason);
-    return sendData(res, result);
-  } catch (error) {
-    return sendError(res, error, 400);
-  }
-});
-
-router.post("/businesses/:id/update", async (req, res) => {
-  try {
-    const businessId = z.coerce.number().int().positive().parse(req.params.id);
-    const parsed = z.object({
-      name: z.string().trim().min(2).max(160).optional(),
-      legalName: z.string().trim().max(200).optional(),
-      gstin: z.string().trim().max(32).optional(),
-      businessType: z.string().trim().max(96).optional(),
-      industry: z.string().trim().max(120).optional(),
-      email: z.string().trim().email().max(320).optional(),
-      phone: z.string().trim().max(32).optional(),
-      city: z.string().trim().max(96).optional(),
-      state: z.string().trim().max(96).optional(),
-    }).parse(req.body ?? {});
-    const { updateAdminBusinessDetail } = await import("../services/adminPlatformService.js");
-    const result = await updateAdminBusinessDetail(req.user.id, businessId, parsed);
-    return sendData(res, result);
-  } catch (error) {
-    return sendError(res, error, 400);
   }
 });
 

@@ -247,12 +247,37 @@ export const api = {
     resetCaPassword: (body) => apiFetch("/admin/cas/reset-password", { method: "POST", body: JSON.stringify(body) }),
     assignCaToBusiness: (body) => apiFetch("/admin/cas/assign", { method: "POST", body: JSON.stringify(body) }),
     unassignCaFromBusiness: (body) => apiFetch("/admin/cas/unassign", { method: "POST", body: JSON.stringify(body) }),
+    verifyCa: (body) => apiFetch("/admin/cas/verify", { method: "POST", body: JSON.stringify(body) }),
+    updateCaDetails: (body) => apiFetch("/admin/cas/update", { method: "POST", body: JSON.stringify(body) }),
+    dashboard: () => apiFetch("/admin/dashboard"),
+    users: (params) => {
+      const sp = new URLSearchParams();
+      if (params?.search) sp.set("search", params.search);
+      if (params?.role && params.role !== "all") sp.set("role", params.role);
+      if (params?.status && params.status !== "all") sp.set("status", params.status);
+      if (params?.limit) sp.set("limit", params.limit);
+      if (params?.offset) sp.set("offset", params.offset);
+      const q = sp.toString() ? `?${sp.toString()}` : "";
+      return apiFetch(`/admin/users${q}`);
+    },
+    createUser: (body) => apiFetch("/admin/users", { method: "POST", body: JSON.stringify(body) }),
+    userDetail: (id) => apiFetch(`/admin/users/${id}`),
+    updateUser: (id, body) => apiFetch(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    setUserStatus: (id, body) => apiFetch(`/admin/users/${id}/status`, { method: "POST", body: JSON.stringify(body) }),
+    deleteUser: (id) => apiFetch(`/admin/users/${id}`, { method: "DELETE" }),
+    createBusiness: (body) => apiFetch("/admin/businesses", { method: "POST", body: JSON.stringify(body) }),
+    updateBusiness: (id, body) => apiFetch(`/admin/businesses/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    setBusinessStatus: (id, body) => apiFetch(`/admin/businesses/${id}/status`, { method: "POST", body: JSON.stringify(body) }),
+    deleteBusiness: (id, body) => apiFetch(`/admin/businesses/${id}`, { method: "DELETE", body: JSON.stringify(body || {}) }),
     overview: () => apiFetch("/admin/overview"),
     businesses: (params) => {
       const sp = new URLSearchParams();
       if (params?.search) sp.set("search", params.search);
-      if (params?.status) sp.set("status", params.status);
+      if (params?.status && params.status !== "all") sp.set("status", params.status);
       if (params?.country) sp.set("country", params.country);
+      if (params?.caId) sp.set("caId", params.caId);
+      if (params?.limit) sp.set("limit", params.limit);
+      if (params?.offset) sp.set("offset", params.offset);
       const q = sp.toString() ? `?${sp.toString()}` : "";
       return apiFetch(`/admin/businesses${q}`);
     },
@@ -271,7 +296,36 @@ export const api = {
   ca: {
     dashboard: () => apiFetch("/ca/dashboard"),
     profile: () => apiFetch("/ca/profile"),
+    updateProfile: (body) => apiFetch("/ca/profile", { method: "PATCH", body: JSON.stringify(body) }),
     workspaces: () => apiFetch("/ca/workspaces"),
+    clients: (params) => {
+      const sp = new URLSearchParams();
+      if (params?.search) sp.set("search", params.search);
+      if (params?.compliance && params.compliance !== "all") sp.set("compliance", params.compliance);
+      if (params?.limit) sp.set("limit", params.limit);
+      if (params?.offset) sp.set("offset", params.offset);
+      const q = sp.toString() ? `?${sp.toString()}` : "";
+      return apiFetch(`/ca/clients${q}`);
+    },
+    client: (businessId) => apiFetch(`/ca/clients/${businessId}`),
+    tasks: (params) => {
+      const sp = new URLSearchParams();
+      if (params?.status && params.status !== "all") sp.set("status", params.status);
+      if (params?.businessId) sp.set("businessId", params.businessId);
+      if (params?.search) sp.set("search", params.search);
+      if (params?.limit) sp.set("limit", params.limit);
+      if (params?.offset) sp.set("offset", params.offset);
+      const q = sp.toString() ? `?${sp.toString()}` : "";
+      return apiFetch(`/ca/tasks${q}`);
+    },
+    requests: (params) => {
+      const sp = new URLSearchParams();
+      if (params?.businessId) sp.set("businessId", params.businessId);
+      if (params?.state && params.state !== "all") sp.set("state", params.state);
+      const q = sp.toString() ? `?${sp.toString()}` : "";
+      return apiFetch(`/ca/requests${q}`);
+    },
+    createRequest: (body) => apiFetch("/ca/requests", { method: "POST", body: JSON.stringify(body) }),
     reviewQueue: () => apiFetch("/ca/review-queue"),
     approvalQueue: () => apiFetch("/ca/approval-queue"),
     task: (params) => apiFetch(`/ca/tasks/${params.taskId}`),

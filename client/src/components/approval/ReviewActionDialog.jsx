@@ -47,6 +47,8 @@ export default function ReviewActionDialog({ open, onOpenChange, task, onSubmitt
         observationTitle: observationTitle.trim(),
         detailedNotes: detailedNotes.trim(),
         certificateReference: certificateReference.trim() || undefined,
+        // Bind the decision to the task version the reviewer actually inspected.
+        expectedVersion: Number.isInteger(task?.version) ? task.version : undefined,
       }),
     onSuccess: result => {
       toast.success(

@@ -148,6 +148,13 @@
       "when": 1795000000000,
       "tag": "0020_user_role_ca_enum",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1795100000000,
+      "tag": "0021_admin_governance",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { and, desc, eq, like, or } from "drizzle-orm";
 import { z } from "zod";
 import { adminAuditEvents, adminCredentials, businesses, businessInvitations, businessMembers, users } from "../drizzle/schema.js";
 import { getDb } from "./db.js";
+import { inMemoryAdminAuditEvents } from "./services/adminPlatformService.js";
 
 const scryptAsync = promisify(scrypt);
 const BOOTSTRAP_ADMIN_EMAIL = "omambole2007@gmail.com";
@@ -24,6 +25,7 @@ export const auditLogSchema = z.object({
   search: z.string().trim().max(120).optional(),
   action: z.string().trim().max(128).optional(),
   limit: z.number().int().min(1).max(100).default(50),
+  offset: z.number().int().min(0).default(0),
 });
 
 function digest(value) {
@@ -171,34 +173,20 @@ export async function getAdminSecurityOverview() {
 export async function searchAdminAuditLog(input) {
   const db = await getDb();
   if (!db) {
-    return [
-      {
-        event: {
-          id: 1,
-          actorUserId: 1,
-          action: "WORKSPACE_PROFILE_INITIALIZED",
-          entityType: "business",
-          entityId: "1",
-          metadata: JSON.stringify({ jurisdiction: "IN", currency: "INR" }),
-          createdAt: new Date(),
-        },
-        actorName: "Om Ambole",
-        actorEmail: "omambole2007@gmail.com",
-      },
-      {
-        event: {
-          id: 2,
-          actorUserId: 1,
-          action: "INVITATION_PREPARED",
-          entityType: "business_invitation",
-          entityId: "1",
-          metadata: JSON.stringify({ role: "admin" }),
-          createdAt: new Date(Date.now() - 3600000),
-        },
-        actorName: "Om Ambole",
-        actorEmail: "omambole2007@gmail.com",
-      },
-    ];
+    // Read the events the services actually recorded in the development store
+    // instead of returning a fixed sample, so the audit page reflects real work.
+    let rows = inMemoryAdminAuditEvents.slice();
+    if (input.action) rows = rows.filter(entry => entry.event?.action === input.action);
+    if (input.search) {
+      const term = input.search.toLowerCase();
+      rows = rows.filter(entry =>
+        String(entry.event?.action ?? "").toLowerCase().includes(term)
+        || String(entry.event?.entityType ?? "").toLowerCase().includes(term)
+        || String(entry.event?.entityId ?? "").toLowerCase().includes(term));
+    }
+    rows.sort((a, b) => new Date(b.event?.createdAt ?? 0) - new Date(a.event?.createdAt ?? 0));
+    const offset = input.offset ?? 0;
+    return rows.slice(offset, offset + input.limit);
   }
   const clauses = [];
   if (input.action) clauses.push(eq(adminAuditEvents.action, input.action));
@@ -206,5 +194,5 @@ export async function searchAdminAuditLog(input) {
     const term = `%${input.search}%`;
     clauses.push(or(like(adminAuditEvents.action, term), like(adminAuditEvents.entityType, term), like(adminAuditEvents.entityId, term)));
   }
-  return db.select({ event: adminAuditEvents, actorName: users.name, actorEmail: users.email }).from(adminAuditEvents).innerJoin(users, eq(adminAuditEvents.actorUserId, users.id)).where(clauses.length ? and(...clauses) : undefined).orderBy(desc(adminAuditEvents.createdAt)).limit(input.limit);
+  return db.select({ event: adminAuditEvents, actorName: users.name, actorEmail: users.email }).from(adminAuditEvents).innerJoin(users, eq(adminAuditEvents.actorUserId, users.id)).where(clauses.length ? and(...clauses) : undefined).orderBy(desc(adminAuditEvents.createdAt)).limit(input.limit).offset(input.offset ?? 0);
 }

@@ -26,9 +26,11 @@ import {
   Menu,
   RefreshCw,
   Scale,
+  ScrollText,
   Server,
   ShieldAlert,
   ShieldCheck,
+  UserCog,
   Users,
   Wrench,
   X,
@@ -38,26 +40,28 @@ import { Link, useLocation } from "wouter";
 
 const adminNavGroups = [
   {
-    category: "TELEMETRY & HEALTH",
+    category: "ADMINISTRATION",
     items: [
-      { icon: LayoutDashboard, label: "Platform Overview", path: "/admin" },
+      { icon: LayoutDashboard, label: "Administration Overview", path: "/admin" },
+      { icon: UserCog, label: "User Management", path: "/admin/users" },
+      { icon: Building2, label: "Business Management", path: "/admin/businesses" },
+      { icon: Scale, label: "CA Management", path: "/admin/cas" },
+      { icon: ScrollText, label: "Audit Log", path: "/admin/audit" },
+    ],
+  },
+  {
+    category: "PLATFORM OPERATIONS",
+    items: [
+      { icon: Cpu, label: "OCR Queue & Health", path: "/admin/ocr" },
+      { icon: FileSpreadsheet, label: "GST Submissions", path: "/admin/gst" },
+      { icon: CreditCard, label: "Billing & Plans", path: "/admin/billing" },
       { icon: Activity, label: "Platform Analytics", path: "/admin/analytics" },
     ],
   },
   {
-    category: "OPERATIONS & PIPELINE",
+    category: "SECURITY & INTEGRATIONS",
     items: [
-      { icon: Building2, label: "Business Directory", path: "/admin/businesses" },
-      { icon: Cpu, label: "OCR Queue & Health", path: "/admin/ocr" },
-      { icon: FileSpreadsheet, label: "GST Submissions", path: "/admin/gst" },
-    ],
-  },
-  {
-    category: "GOVERNANCE & CONTROL",
-    items: [
-      { icon: Scale, label: "Chartered Accountants", path: "/admin/cas" },
-      { icon: CreditCard, label: "Billing & Plans", path: "/admin/billing" },
-      { icon: ShieldCheck, label: "Security & Audit Trail", path: "/admin/security" },
+      { icon: ShieldCheck, label: "Security & Sessions", path: "/admin/security" },
       { icon: Wrench, label: "Integration Gateway", path: "/admin/integrations" },
     ],
   },

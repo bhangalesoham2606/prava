@@ -33,7 +33,24 @@ export const inMemoryUsers = new Map([
       phone: "+91 97665 49050",
       loginMethod: "local_auth",
       role: "admin",
+      accountStatus: "active",
       createdAt: new Date("2026-01-01"),
+      updatedAt: new Date(),
+      lastSignedIn: new Date(),
+    },
+  ],
+  [
+    "ca-openid-201",
+    {
+      id: 201,
+      openId: "ca-openid-201",
+      name: "CA Rajesh Verma, FCA",
+      email: "ca.verma@prava.internal",
+      phone: "+91 98200 12345",
+      loginMethod: "ca_portal",
+      role: "ca",
+      accountStatus: "active",
+      createdAt: new Date("2026-01-10"),
       updatedAt: new Date(),
       lastSignedIn: new Date(),
     },
@@ -50,6 +67,7 @@ export const inMemoryUsers = new Map([
       passwordSalt: "88c310dd29d8646125fe3fd4ef195bd7",
       loginMethod: "local_auth",
       role: "owner",
+      accountStatus: "active",
       createdAt: new Date("2026-01-01"),
       updatedAt: new Date(),
       lastSignedIn: new Date(),
@@ -86,6 +104,8 @@ export const inMemoryBusinesses = [
     timezone: "Asia/Kolkata",
     onboardingStep: 3,
     onboardingCompletedAt: new Date("2026-01-01"),
+    pan: "AABCP8821F",
+    status: "active",
     membershipRole: "owner",
     updatedAt: new Date(),
   },
@@ -182,6 +202,8 @@ export function resetInMemoryStateToCleanDefaults() {
     timezone: "Asia/Kolkata",
     onboardingStep: 3,
     onboardingCompletedAt: new Date("2026-01-01"),
+    pan: "AABCP8821F",
+    status: "active",
     membershipRole: "owner",
     updatedAt: new Date(),
   });
@@ -509,6 +531,12 @@ export async function getUserByEmail(email, { autoCreate = false } = {}) {
   return result[0] || null;
 }
 
+// A suspended or deactivated workspace is not an accessible tenant. Deactivation
+// is reversible and never deletes financial records.
+function isWorkspaceAccessible(business) {
+  return (business?.status ?? "active") === "active";
+}
+
 export async function getBusinessesForUser(userId) {
   const db = await getDb();
   if (!db) {
@@ -518,7 +546,7 @@ export async function getBusinessesForUser(userId) {
         .map(m => Number(m.businessId))
     );
     const list = inMemoryBusinesses.filter(
-      b => Number(b.ownerUserId) === Number(userId) || memberBizIds.has(Number(b.id))
+      b => isWorkspaceAccessible(b) && (Number(b.ownerUserId) === Number(userId) || memberBizIds.has(Number(b.id)))
     );
     if (list.length > 0) return list;
     const user = Array.from(inMemoryUsers.values()).find(u => u.id === userId);
@@ -527,12 +555,12 @@ export async function getBusinessesForUser(userId) {
         b.name?.toLowerCase().includes(user.name.toLowerCase()) ||
         user.name.toLowerCase().includes(b.name?.toLowerCase())
       );
-      if (match) {
+      if (match && isWorkspaceAccessible(match)) {
         match.ownerUserId = userId;
         return [match];
       }
     }
-    if (userId === 1 || userId === 2) return inMemoryBusinesses;
+    if (userId === 1 || userId === 2) return inMemoryBusinesses.filter(isWorkspaceAccessible);
     return list;
   }
   return db
@@ -549,6 +577,8 @@ export async function getBusinessesForUser(userId) {
       state: businesses.state,
       postalCode: businesses.postalCode,
       gstin: businesses.gstin,
+      pan: businesses.pan,
+      status: businesses.status,
       gstStatus: businesses.gstStatus,
       country: businesses.country,
       taxSystem: businesses.taxSystem,
@@ -563,7 +593,7 @@ export async function getBusinessesForUser(userId) {
     })
     .from(businessMembers)
     .innerJoin(businesses, eq(businessMembers.businessId, businesses.id))
-    .where(eq(businessMembers.userId, userId))
+    .where(and(eq(businessMembers.userId, userId), eq(businesses.status, "active")))
     .orderBy(desc(businesses.updatedAt));
 }
 
@@ -574,6 +604,7 @@ export async function getBusinessForUser(businessId, userId) {
     const biz = inMemoryBusinesses.find(b => Number(b.id) === targetId);
     if (!biz) return null;
     if (userId === undefined || userId === null) return null;
+    if (!isWorkspaceAccessible(biz)) return null;
     const isOwner = biz.ownerUserId != null && Number(biz.ownerUserId) === Number(userId);
     const membership = inMemoryBusinessMembers.find(m =>
       Number(m.businessId) === targetId &&
@@ -601,6 +632,8 @@ export async function getBusinessForUser(businessId, userId) {
       postalCode: businesses.postalCode,
       gstStatus: businesses.gstStatus,
       gstin: businesses.gstin,
+      pan: businesses.pan,
+      status: businesses.status,
       country: businesses.country,
       taxSystem: businesses.taxSystem,
       financialYear: businesses.financialYear,
@@ -614,7 +647,11 @@ export async function getBusinessForUser(businessId, userId) {
     })
     .from(businessMembers)
     .innerJoin(businesses, eq(businessMembers.businessId, businesses.id))
-    .where(and(eq(businessMembers.userId, userId), eq(businesses.id, targetId)))
+    .where(and(
+      eq(businessMembers.userId, userId),
+      eq(businesses.id, targetId),
+      eq(businesses.status, "active"),
+    ))
     .limit(1);
   return result[0];
 }
@@ -631,6 +668,8 @@ export async function createBusinessWithOwner(userId, input) {
       industry: input.industry ?? "General",
       gstStatus: input.gstStatus ?? "registered",
       gstin: input.gstin ?? "",
+      pan: input.pan ?? null,
+      status: "active",
       country: input.country ?? "IN",
       taxSystem: input.taxSystem ?? "GST & Indian Direct Tax",
       financialYear: input.financialYear ?? "2024-25",

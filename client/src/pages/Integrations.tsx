@@ -17,26 +17,10 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 
-interface Connector {
-  id: string;
-  name: string;
-  badge: string;
-  category: string;
-  protocol: string;
-  status: "connected" | "syncing" | "idle";
-  lastSync: string;
-  latency: string;
-  description: string;
-  primaryPath: string;
-  primaryLabel: string;
-  syncActionLabel: string;
-  metrics: { label: string; value: string }[];
-}
-
 export default function Integrations() {
   const [, setLocation] = useLocation();
-  const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [connectors, setConnectors] = useState<Connector[]>([
+  const [syncingId, setSyncingId] = useState(null);
+  const [connectors, setConnectors] = useState([
     {
       id: "gst",
       name: "GST Portal",
@@ -139,7 +123,7 @@ export default function Integrations() {
     },
   ]);
 
-  const handleSync = (id: string, name: string) => {
+  const handleSync = (id, name) => {
     setSyncingId(id);
     toast.info(`Initiating handshake with ${name}…`);
     setTimeout(() => {

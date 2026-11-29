@@ -33,6 +33,7 @@ import {
 } from "../drizzle/schema.js";
 import { getDb } from "./db.js";
 import { hashCaPassword, inMemoryCaCredentials, inMemoryCaProfiles } from "./caAuth.js";
+import { inMemoryAdminAuditEvents } from "./services/adminPlatformService.js";
 
 export const grantCaAccessSchema = z.object({
   fullName: z.string().trim().min(2).max(160),
@@ -115,7 +116,25 @@ async function recordAudit(actorUserId, action, entityType, entityId, metadata) 
       entityId,
       metadata: metadata ? JSON.stringify(metadata) : null,
     });
+    return;
   }
+
+  const { inMemoryUsers } = await import("./db.js");
+  const actor = Array.from(inMemoryUsers.values()).find(user => Number(user.id) === Number(actorUserId));
+  const nextId = inMemoryAdminAuditEvents.reduce((max, entry) => Math.max(max, Number(entry.event?.id) || 0), 0) + 1;
+  inMemoryAdminAuditEvents.unshift({
+    event: {
+      id: nextId,
+      actorUserId,
+      action,
+      entityType,
+      entityId: entityId === null || entityId === undefined ? null : String(entityId),
+      metadata: metadata ? JSON.stringify(metadata) : null,
+      createdAt: new Date(),
+    },
+    actorName: actor?.name ?? "Administrator",
+    actorEmail: actor?.email ?? null,
+  });
 }
 
 // -------------------------------------------------------------
@@ -180,7 +199,14 @@ export async function grantCaAccess(adminUserId, input) {
     const existing = inMemoryCaProfiles.find(p => p.email.toLowerCase() === normalizedEmail);
     if (existing) throw new Error("A Chartered Accountant with this email address already exists.");
 
-    const newUserId = 200 + inMemoryCaProfiles.length + 1;
+    const { inMemoryUsers } = await import("./db.js");
+    // Allocate from the highest id in use so a professional account can never
+    // collide with a business or administrator account created earlier.
+    const newUserId = Math.max(
+      200,
+      ...Array.from(inMemoryUsers.values()).map(user => Number(user.id) || 0),
+      ...inMemoryCaProfiles.map(profile => Number(profile.userId) || 0),
+    ) + 1;
     const newProfile = {
       id: inMemoryCaProfiles.length + 1,
       userId: newUserId,
@@ -192,12 +218,31 @@ export async function grantCaAccess(adminUserId, input) {
       specialization: input.specialization,
       status: "active",
       bio: input.bio || null,
+      verifiedAt: null,
+      verifiedByUserId: null,
+      verificationNote: null,
       createdByAdminId: adminUserId,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     inMemoryCaProfiles.push(newProfile);
+
+    // The dev store resolves sessions by openId, so the professional account must
+    // exist as a user record as well as a CA profile.
+    inMemoryUsers.set(`ca-openid-${newUserId}`, {
+      id: newUserId,
+      openId: `ca-openid-${newUserId}`,
+      name: input.fullName,
+      email: normalizedEmail,
+      phone: input.phone || null,
+      loginMethod: "ca_portal",
+      role: "ca",
+      accountStatus: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastSignedIn: null,
+    });
 
     const salt = randomBytes(16).toString("hex");
     const hash = await hashCaPassword(input.initialPassword, salt);
@@ -214,6 +259,12 @@ export async function grantCaAccess(adminUserId, input) {
         assignedAt: new Date(),
       });
     }
+
+    await recordAudit(adminUserId, "CA_ACCESS_GRANTED", "ca_profile", String(newUserId), {
+      email: normalizedEmail,
+      membershipNumber: input.membershipNumber,
+      assignedBusinesses: input.assignedBusinessIds,
+    });
 
     return {
       id: newProfile.id,
@@ -324,6 +375,7 @@ export async function updateCaStatus(adminUserId, input) {
     if (!profile) throw new Error("Chartered Accountant profile not found.");
     profile.status = input.status;
     profile.updatedAt = new Date();
+    await recordAudit(adminUserId, `CA_STATUS_${input.status.toUpperCase()}`, "ca_profile", String(input.caUserId), { reason: input.reason });
     return { success: true, status: input.status };
   }
 
@@ -339,6 +391,7 @@ export async function resetCaPassword(adminUserId, input) {
   const db = await getDb();
   if (!db) {
     inMemoryCaCredentials.set(input.caUserId, { passwordHash: hash, passwordSalt: salt });
+    await recordAudit(adminUserId, "CA_PASSWORD_RESET", "ca_credential", String(input.caUserId));
     return { success: true };
   }
 
@@ -366,6 +419,18 @@ export async function resetCaPassword(adminUserId, input) {
 export async function assignCaToBusiness(adminUserId, input) {
   const db = await getDb();
   if (!db) {
+    const { inMemoryBusinesses } = await import("./db.js");
+    const profile = inMemoryCaProfiles.find(p => Number(p.userId) === Number(input.caUserId));
+    if (!profile) throw new HttpError(404, "The Chartered Accountant profile was not found.");
+    if (profile.status !== "active") {
+      throw new HttpError(400, "A suspended or revoked Chartered Accountant cannot be assigned to a business.");
+    }
+    const business = inMemoryBusinesses.find(b => Number(b.id) === Number(input.businessId));
+    if (!business) throw new HttpError(404, "The business workspace was not found.");
+    if ((business.status ?? "active") !== "active") {
+      throw new HttpError(400, "Only an active business workspace can be assigned to a Chartered Accountant.");
+    }
+
     const existing = inMemoryCaAssignments.find(a => a.caUserId === input.caUserId && a.businessId === input.businessId && a.status === "active");
     if (!existing) {
       inMemoryCaAssignments.push({
@@ -378,8 +443,42 @@ export async function assignCaToBusiness(adminUserId, input) {
         assignedAt: new Date(),
       });
     }
+    await recordAudit(adminUserId, "CA_ASSIGNED_WORKSPACE", "ca_assignment", String(input.caUserId), {
+      businessId: input.businessId,
+    });
     return { success: true };
   }
+
+  const [profile] = await db
+    .select({ status: caProfiles.status })
+    .from(caProfiles)
+    .where(eq(caProfiles.userId, input.caUserId))
+    .limit(1);
+  if (!profile) throw new HttpError(404, "The Chartered Accountant profile was not found.");
+  if (profile.status !== "active") {
+    throw new HttpError(400, "A suspended or revoked Chartered Accountant cannot be assigned to a business.");
+  }
+
+  const [business] = await db
+    .select({ status: businesses.status })
+    .from(businesses)
+    .where(eq(businesses.id, input.businessId))
+    .limit(1);
+  if (!business) throw new HttpError(404, "The business workspace was not found.");
+  if (business.status !== "active") {
+    throw new HttpError(400, "Only an active business workspace can be assigned to a Chartered Accountant.");
+  }
+
+  const [existing] = await db
+    .select({ id: caAssignments.id })
+    .from(caAssignments)
+    .where(and(
+      eq(caAssignments.caUserId, input.caUserId),
+      eq(caAssignments.businessId, input.businessId),
+      eq(caAssignments.status, "active"),
+    ))
+    .limit(1);
+  if (existing) return { success: true, alreadyAssigned: true };
 
   await db.insert(caAssignments).values({
     caUserId: input.caUserId,
@@ -401,6 +500,7 @@ export async function unassignCaFromBusiness(adminUserId, caUserId, businessId) 
   if (!db) {
     const item = inMemoryCaAssignments.find(a => a.caUserId === caUserId && a.businessId === businessId && a.status === "active");
     if (item) item.status = "unassigned";
+    await recordAudit(adminUserId, "CA_UNASSIGNED_WORKSPACE", "ca_assignment", String(caUserId), { businessId });
     return { success: true };
   }
 
@@ -504,7 +604,7 @@ export async function getAssignedWorkspacesForCa(caUserId) {
       .filter(a => a.caUserId === caUserId && a.status === "active")
       .map(a => {
         const business = inMemoryBusinesses.find(b => b.id === a.businessId);
-        if (!business) return null;
+        if (!business || (business.status ?? "active") !== "active") return null;
         return {
           id: business.id,
           name: business.name,
@@ -538,7 +638,11 @@ export async function getAssignedWorkspacesForCa(caUserId) {
     })
     .from(caAssignments)
     .innerJoin(businesses, eq(caAssignments.businessId, businesses.id))
-    .where(and(eq(caAssignments.caUserId, caUserId), eq(caAssignments.status, "active")));
+    .where(and(
+      eq(caAssignments.caUserId, caUserId),
+      eq(caAssignments.status, "active"),
+      eq(businesses.status, "active"),
+    ));
 
   return assigned;
 }
@@ -1525,6 +1629,9 @@ export async function getTaskForCa(caUserId, taskId) {
       status: doc.status,
       mimeType: doc.mimeType,
       sizeBytes: doc.sizeBytes,
+      // Served through the authenticated storage proxy, which re-checks the CA
+      // assignment before releasing the object.
+      storageUrl: doc.storageUrl ?? null,
       createdAt: doc.createdAt,
       extraction: (() => {
         const extraction = evidence.extractions.find(row => Number(row.documentId) === Number(doc.id));

@@ -24,7 +24,10 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+  // Administrative account state. Suspension blocks all authenticated API
+  // access without deleting the account or its history.
+  accountStatus: mysqlEnum("accountStatus", ["active", "suspended"]).default("active").notNull(),
+}, table => [index("users_email_idx").on(table.email)]);
 
 export const otpChallenges = mysqlTable(
   "otpChallenges",
@@ -68,6 +71,10 @@ export const businesses = mysqlTable(
       .default("not_registered")
       .notNull(),
     gstin: varchar("gstin", { length: 32 }),
+    pan: varchar("pan", { length: 16 }),
+    // active | suspended (temporary hold) | deactivated (reversible soft delete).
+    // Deactivation never removes financial records or audit history.
+    status: mysqlEnum("status", ["active", "suspended", "deactivated"]).default("active").notNull(),
     taxSystem: varchar("taxSystem", { length: 64 }).default("Sales tax").notNull(),
     financialYear: varchar("financialYear", { length: 32 }).default("January–December").notNull(),
     currency: varchar("currency", { length: 3 }).default("USD").notNull(),
@@ -78,7 +85,10 @@ export const businesses = mysqlTable(
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
-  table => [index("businesses_owner_idx").on(table.ownerUserId)]
+  table => [
+    index("businesses_owner_idx").on(table.ownerUserId),
+    index("businesses_gstin_idx").on(table.gstin),
+  ]
 );
 
 export const businessMembers = mysqlTable(
@@ -712,6 +722,11 @@ export const caProfiles = mysqlTable(
     status: mysqlEnum("status", ["active", "suspended", "revoked"]).default("active").notNull(),
     bio: text("bio"),
     createdByAdminId: int("createdByAdminId").notNull().references(() => users.id),
+  // Manual professional verification. Prava has no ICAI integration: an
+  // administrator records that a documented manual check took place.
+  verifiedAt: timestamp("verifiedAt"),
+  verifiedByUserId: int("verifiedByUserId").references(() => users.id),
+  verificationNote: varchar("verificationNote", { length: 500 }),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },

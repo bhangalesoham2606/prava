@@ -30,6 +30,22 @@ const apiRouter = Router();
 // Apply auth middleware to all /api routes to populate req.user if token is present
 apiRouter.use(authenticate);
 
+// A suspended principal is denied every protected API, including sessions that
+// were issued before the suspension. Logout remains available so the client can
+// clear its cookie.
+apiRouter.use((req, res, next) => {
+  if (req.user && req.user.accountStatus === "suspended") {
+    if (req.path === "/auth/logout") return next();
+    return res.status(403).json({
+      error: {
+        message: "This account is suspended. Contact Prava operations to restore access.",
+        code: "ACCOUNT_SUSPENDED",
+      },
+    });
+  }
+  return next();
+});
+
 const planProtectedPrefixes = [
   "/actions",
   "/assistant",

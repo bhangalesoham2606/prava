@@ -26,8 +26,16 @@ const AdminSecurity = lazy(() => import("@/pages/AdminSecurity"));
 const AdminGstSubmissions = lazy(() => import("@/pages/AdminGstSubmissions"));
 const AdminIntegrations = lazy(() => import("@/pages/AdminIntegrations"));
 const AdminCaManagement = lazy(() => import("@/pages/AdminCaManagement"));
+const AdminUsers = lazy(() => import("@/pages/AdminUsers"));
+const AdminAuditLog = lazy(() => import("@/pages/AdminAuditLog"));
 const CaLogin = lazy(() => import("@/pages/CaLogin"));
 const CaDashboard = lazy(() => import("@/pages/CaDashboard"));
+const CaClients = lazy(() => import("@/pages/CaClients"));
+const CaClientDetail = lazy(() => import("@/pages/CaClientDetail"));
+const CaTasks = lazy(() => import("@/pages/CaTasks"));
+const CaTaskDetail = lazy(() => import("@/pages/CaTaskDetail"));
+const CaRequests = lazy(() => import("@/pages/CaRequests"));
+const CaProfile = lazy(() => import("@/pages/CaProfile"));
 const InvitationAcceptance = lazy(() => import("@/pages/InvitationAcceptance"));
 const Login = lazy(() => import("@/pages/Login"));
 const CaSuite = lazy(() => import("@/pages/CaSuite"));
@@ -58,12 +66,21 @@ export default function WorkspaceApp() {
               <Route path="/login">{() => <DeferredPage component={Login}/>}</Route>
               <Route path="/ca-suite">{() => <DeferredPage component={CaSuite}/>}</Route>
               <Route path="/ca/login">{() => <DeferredPage component={CaLogin}/>}</Route>
+              <Route path="/ca">{() => <DeferredPage component={CaDashboard}/>}</Route>
               <Route path="/ca/dashboard">{() => <DeferredPage component={CaDashboard}/>}</Route>
+              <Route path="/ca/clients/:businessId">{() => <DeferredPage component={CaClientDetail}/>}</Route>
+              <Route path="/ca/clients">{() => <DeferredPage component={CaClients}/>}</Route>
+              <Route path="/ca/tasks/:taskId">{() => <DeferredPage component={CaTaskDetail}/>}</Route>
+              <Route path="/ca/tasks">{() => <DeferredPage component={CaTasks}/>}</Route>
+              <Route path="/ca/requests">{() => <DeferredPage component={CaRequests}/>}</Route>
+              <Route path="/ca/profile">{() => <DeferredPage component={CaProfile}/>}</Route>
               <Route path="/admin/login">{() => <DeferredPage component={Login}/>}</Route>
               <Route path="/admin">{() => <DeferredPage component={AdminDashboard}/>}</Route>
               <Route path="/admin/dashboard">{() => <DeferredPage component={AdminDashboard}/>}</Route>
               <Route path="/admin/analytics">{() => <DeferredPage component={AdminDashboard}/>}</Route>
               <Route path="/admin/businesses">{() => <DeferredPage component={AdminBusinesses}/>}</Route>
+              <Route path="/admin/users">{() => <DeferredPage component={AdminUsers}/>}</Route>
+              <Route path="/admin/audit">{() => <DeferredPage component={AdminAuditLog}/>}</Route>
               <Route path="/admin/ocr">{() => <DeferredPage component={AdminOcrQueue}/>}</Route>
               <Route path="/admin/security">{() => <DeferredPage component={AdminSecurity}/>}</Route>
               <Route path="/admin/cas">{() => <DeferredPage component={AdminCaManagement}/>}</Route>
