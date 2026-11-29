@@ -10,6 +10,9 @@ if (!process.env.NODE_ENV) {
 import express from "express";
 import { createServer } from "http";
 import net from "net";
+import fs from "node:fs";
+import path from "node:path";
+import { migrate } from "drizzle-orm/mysql2/migrator";
 // Prava Core Server Runtime - Environment Synced
 import { registerOAuthRoutes } from "./oauth.js";
 import { registerStorageProxy } from "./storageProxy.js";
@@ -45,6 +48,48 @@ async function findAvailablePort(startPort = 3000) {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+// Migrations live beside the source, never inside the esbuild bundle, so resolve
+// them against the deployed checkout rather than against dist/.
+const MIGRATIONS_FOLDER = path.resolve(process.cwd(), "drizzle");
+
+/**
+ * Production migrates on boot so a service created from the Render Dashboard
+ * (which has no preDeployCommand) cannot start against a drifted schema.
+ * SKIP_STARTUP_MIGRATIONS=true hands migrations back to an explicit release
+ * step; RUN_MIGRATIONS_ON_STARTUP=true opts a non-production database in.
+ */
+function startupMigrationsEnabled() {
+  if (process.env.SKIP_STARTUP_MIGRATIONS === "true") return false;
+  return process.env.NODE_ENV === "production" || process.env.RUN_MIGRATIONS_ON_STARTUP === "true";
+}
+
+/** Keeps connection strings and passwords out of deploy logs. */
+function redactDatabaseDetails(message) {
+  let text = String(message ?? "");
+  const configuredUrl = process.env.DATABASE_URL;
+  if (configuredUrl) {
+    text = text.split(configuredUrl).join("mysql://***");
+    const password = configuredUrl.match(/^mysql:\/\/[^:/@]*:([^@]*)@/)?.[1];
+    if (password) text = text.split(password).join("***");
+  }
+  return text.replace(/mysql:\/\/[^@\s]+@/g, "mysql://***@");
+}
+
+async function applyStartupMigrations(db) {
+  if (!startupMigrationsEnabled()) {
+    console.log("[Migrations] Startup migrations are disabled for this environment.");
+    return false;
+  }
+  const journalPath = path.join(MIGRATIONS_FOLDER, "meta", "_journal.json");
+  if (!fs.existsSync(journalPath)) {
+    throw new Error(`Migration journal not found at ${journalPath}`);
+  }
+  console.log(`[Migrations] Applying pending migrations from ${MIGRATIONS_FOLDER}`);
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  console.log("[Migrations] Database schema is up to date.");
+  return true;
+}
+
 async function startServer() {
   // Refuse to serve traffic with an incomplete production configuration.
   assertProductionEnvironment();
@@ -70,8 +115,13 @@ async function startServer() {
           : res.status(200).json({ status: "ready", storage: "in-memory (development)" });
       }
       await db.execute(sql`select 1`);
-      return res.status(200).json({ status: "ready", storage: "mysql" });
-    } catch {
+      // Schema readiness: a deploy that skipped its migrations must fail here
+      // rather than accept logins that cannot read users.accountStatus.
+      await db.execute(sql`select id, accountStatus from users limit 1`);
+      return res.status(200).json({ status: "ready", storage: "mysql", schema: "current" });
+    } catch (error) {
+      // Connectivity or schema failure: report unready and log a redacted reason.
+      console.error("[Ready] Readiness check failed:", redactDatabaseDetails(error.message));
       return res.status(503).json({ status: "unavailable" });
     }
   });
@@ -161,9 +211,17 @@ async function startServer() {
     if (db) {
       dbPool = db;
       console.log("[Server] Database connection pool initialized");
+      try {
+        await applyStartupMigrations(db);
+      } catch (error) {
+        // Stay alive so /api/ready reports 503: the platform health check then
+        // keeps traffic on the previous release instead of exposing users to a
+        // half-migrated database.
+        console.error("[Migrations] Startup migration failed:", redactDatabaseDetails(error.message));
+      }
     }
   } catch (error) {
-    console.error("[Server] Database initialization error:", error.message);
+    console.error("[Server] Database initialization error:", redactDatabaseDetails(error.message));
   }
 
   // Clear OTP challenges that expired before this restart. Best-effort: a

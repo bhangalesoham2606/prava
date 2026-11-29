@@ -46,6 +46,8 @@ RUN npm ci --omit=dev --legacy-peer-deps
 # Production state lives in the configured database and private object storage;
 # the ephemeral .storage_cache directory is never shipped into the image.
 COPY --from=builder /app/dist ./dist
+# Migration SQL is read from disk at boot (startup migrations), not bundled.
+COPY --from=builder /app/drizzle ./drizzle
 
 # Expose default application port
 EXPOSE 3000

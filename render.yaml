@@ -4,6 +4,10 @@ services:
     runtime: node
     plan: 0.5c-512mb
     buildCommand: npm ci --include=dev --legacy-peer-deps && npm run build
+    # Optional now that the app migrates itself on boot; kept so a Blueprint
+    # deploy fails before the new release replaces a healthy one. Migrations are
+    # idempotent, so running both is safe. A service created in the Render
+    # Dashboard without this command still gets migrated at startup.
     preDeployCommand: npm run db:migrate
     startCommand: npm start
     healthCheckPath: /api/ready
