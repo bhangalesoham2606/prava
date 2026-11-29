@@ -13,6 +13,7 @@ import net from "net";
 import fs from "node:fs";
 import path from "node:path";
 import { migrate } from "drizzle-orm/mysql2/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 // Prava Core Server Runtime - Environment Synced
 import { registerOAuthRoutes } from "./oauth.js";
 import { registerStorageProxy } from "./storageProxy.js";
@@ -57,6 +58,7 @@ const MIGRATIONS_FOLDER = path.resolve(process.cwd(), "drizzle");
 const startupState = {
   migrations: "pending",
   migrationsErrorCode: null,
+  migrationsError: null,
 };
 
 /**
@@ -82,6 +84,73 @@ function redactDatabaseDetails(message) {
   return text.replace(/mysql:\/\/[^@\s]+@/g, "mysql://***@");
 }
 
+// Errors that only mean "this object is already there": exactly what a database
+// migrated by hand or by an older toolchain reports for work it already has.
+const ALREADY_APPLIED_ERROR_CODES = new Set([
+  "ER_TABLE_EXISTS_ERROR",
+  "ER_DUP_FIELDNAME",
+  "ER_DUP_KEYNAME",
+  "ER_CANT_DROP_FIELD_OR_KEY",
+  "ER_FK_DUP_NAME",
+  "ER_DUP_CONSTRAINT_NAME",
+]);
+
+/** Sanitised, log-safe view of a migration failure (drizzle wraps the real one). */
+function describeMigrationFailure(error) {
+  const source = error?.cause ?? error;
+  const code = typeof source?.code === "string" ? source.code : "UNKNOWN";
+  const message = redactDatabaseDetails(source?.sqlMessage || source?.message || "unknown migration failure")
+    .replace(/\s+/g, " ")
+    .slice(0, 200);
+  return { code, message };
+}
+
+/**
+ * A database that predates __drizzle_migrations (or was migrated by hand) holds
+ * most of these objects already, so the strict run aborts on the first
+ * CREATE TABLE and nothing is recorded. Re-apply the pending files one statement
+ * at a time, skipping objects that are already present, and record what ran.
+ */
+async function reconcileMigrations(db) {
+  const pool = db?.$client;
+  if (!pool || typeof pool.query !== "function") {
+    throw new Error("Migration reconciliation needs the mysql2 connection pool.");
+  }
+  const journal = JSON.parse(fs.readFileSync(path.join(MIGRATIONS_FOLDER, "meta", "_journal.json"), "utf8"));
+  const tagByTimestamp = new Map((journal.entries || []).map(entry => [entry.when, entry.tag]));
+  const migrations = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER });
+
+  await pool.query(
+    "create table if not exists `__drizzle_migrations` (id serial primary key, hash text not null, created_at bigint)"
+  );
+  const [appliedRows] = await pool.query(
+    "select created_at from `__drizzle_migrations` order by created_at desc limit 1"
+  );
+  let lastApplied = Number(appliedRows?.[0]?.created_at ?? 0);
+
+  for (const migration of migrations) {
+    if (lastApplied >= migration.folderMillis) continue;
+    const tag = tagByTimestamp.get(migration.folderMillis) || String(migration.folderMillis);
+    for (const statement of migration.sql) {
+      try {
+        await pool.query(statement);
+      } catch (error) {
+        if (error?.code && ALREADY_APPLIED_ERROR_CODES.has(error.code)) continue;
+        const failure = describeMigrationFailure(error);
+        const wrapped = new Error(`${tag}: ${failure.message}`);
+        wrapped.code = failure.code;
+        throw wrapped;
+      }
+    }
+    await pool.query(
+      "insert into `__drizzle_migrations` (`hash`, `created_at`) values (?, ?)",
+      [migration.hash, migration.folderMillis]
+    );
+    lastApplied = migration.folderMillis;
+    console.log(`[Migrations] Reconciled ${tag}`);
+  }
+}
+
 async function applyStartupMigrations(db) {
   if (!startupMigrationsEnabled()) {
     startupState.migrations = "skipped";
@@ -93,7 +162,15 @@ async function applyStartupMigrations(db) {
     throw new Error(`Migration journal not found at ${journalPath}`);
   }
   console.log(`[Migrations] Applying pending migrations from ${MIGRATIONS_FOLDER}`);
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  try {
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  } catch (strictError) {
+    // Keep the detail in the deploy log; retry in reconcile mode, which tolerates
+    // the objects the existing database already has.
+    console.warn("[Migrations] Strict run failed:", describeMigrationFailure(strictError).message);
+    console.warn("[Migrations] Reconciling pending migrations against the existing schema.");
+    await reconcileMigrations(db);
+  }
   startupState.migrations = "applied";
   console.log("[Migrations] Database schema is up to date.");
   return true;
@@ -120,6 +197,7 @@ async function startServer() {
       migrations: startupState.migrations,
     };
     if (startupState.migrationsErrorCode) checks.migrationsErrorCode = startupState.migrationsErrorCode;
+    if (startupState.migrationsError) checks.migrationsError = startupState.migrationsError;
     try {
       const db = await getDb();
       if (!db) {
@@ -242,7 +320,9 @@ async function startServer() {
         // keeps traffic on the previous release instead of exposing users to a
         // half-migrated database.
         startupState.migrations = "failed";
-        startupState.migrationsErrorCode = typeof error?.code === "string" ? error.code : "UNKNOWN";
+        const failure = describeMigrationFailure(error);
+        startupState.migrationsErrorCode = failure.code;
+        startupState.migrationsError = failure.message;
         console.error("[Migrations] Startup migration failed:", redactDatabaseDetails(error.message));
       }
     }
