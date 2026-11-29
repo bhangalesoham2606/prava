@@ -290,23 +290,40 @@ export async function authenticateWithGoogle(ctx, { credential, code, redirectUr
     };
 
     if (db) {
-      const inserted = await db.insert(users).values({
-        openId: googleOpenId,
-        name: newUser.name,
-        email: newUser.email,
-        loginMethod: "google",
-        role: "user",
-        createdAt: now,
-        updatedAt: now,
-        lastSignedIn: now,
-      }).$returningId();
-      newUser.id = inserted[0]?.id || newUser.id;
+      try {
+        const inserted = await db.insert(users).values({
+          openId: googleOpenId,
+          name: newUser.name,
+          email: newUser.email,
+          loginMethod: "google",
+          role: "user",
+          createdAt: now,
+          updatedAt: now,
+          lastSignedIn: now,
+        }).$returningId();
+        newUser.id = inserted[0]?.id || newUser.id;
+      } catch (err) {
+        const code = err?.cause?.code || err?.code;
+        if (code === "ER_DUP_ENTRY") {
+          const existing = (await getUserByOpenId(googleOpenId)) || (email ? await getUserByEmail(email) : null);
+          if (existing) {
+            user = existing;
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
     } else {
       inMemoryUsers.set(googleOpenId, newUser);
       saveDbStateToDisk();
     }
-    user = newUser;
+    if (!user) user = newUser;
   } else {
+    if (user.accountStatus === "suspended") {
+      throw new HttpError(403, "This account has been suspended. Please contact support.");
+    }
     user.lastSignedIn = new Date();
     if (!db) saveDbStateToDisk();
   }

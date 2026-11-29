@@ -1,5 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import { migrate } from "drizzle-orm/mysql2/migrator";
 import { createPool } from "mysql2/promise";
 import {
   businessMembers,
@@ -8,7 +9,7 @@ import {
   users,
 } from "../drizzle/schema.js";
 import { ENV } from "./_core/env.js";
-import { assertMysqlDatabaseUrl } from "./_core/databaseConfig.js";
+import { buildMysqlPoolConfig } from "./_core/databaseConfig.js";
 import {
   buildSummaryResponse,
   computeBusinessFinancials,
@@ -24,9 +25,12 @@ let _pool = null;
 
 const TRANSIENT_SOCKET_ERROR_CODES = new Set([
   "PROTOCOL_CONNECTION_LOST",
+  "PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR",
   "ECONNRESET",
+  "ECONNREFUSED",
   "ETIMEDOUT",
   "EPIPE",
+  "ER_LOCK_WAIT_TIMEOUT",
 ]);
 
 function isTransientSocketError(error) {
@@ -244,14 +248,14 @@ loadDbStateFromDisk();
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
-    const uri = assertMysqlDatabaseUrl(process.env.DATABASE_URL);
-    _pool = createPool({
-      uri,
-      waitForConnections: true,
-      connectionLimit: 10,
-      enableKeepAlive: true,
-      keepAliveInitialDelay: 10_000,
-      connectTimeout: 10_000,
+    const poolConfig = buildMysqlPoolConfig(process.env.DATABASE_URL);
+    _pool = createPool(poolConfig);
+    _pool.on("error", (err) => {
+      console.error("[Database] Pool error:", {
+        code: err?.code,
+        errno: err?.errno,
+        message: err?.message,
+      });
     });
     _db = drizzle(_pool);
   }
@@ -262,6 +266,77 @@ export async function getDb() {
     throw new Error("[Database] No database connection available and ephemeral storage is disabled in production.");
   }
   return _db;
+}
+
+const REQUIRED_AUTH_SCHEMA = {
+  users: ["id", "openId", "email", "phone", "passwordHash", "passwordSalt", "role", "accountStatus"],
+  otpChallenges: ["id", "challengeId", "userId", "identifier", "otpHash", "otpSalt", "purpose", "method", "attempts", "expiresAt", "lastSentAt"],
+  businesses: ["id", "ownerUserId", "name", "status", "pan"],
+  businessMembers: ["id", "businessId", "userId", "role"],
+};
+
+/**
+ * Verifies that critical authentication and tenant tables/columns exist in the
+ * active MySQL database. Returns { ok, missing } without throwing on drift.
+ */
+export async function verifyDatabaseSchema(dbInstance = null) {
+  const db = dbInstance || await getDb();
+  if (!db) {
+    return { ok: true, missing: [], mode: "in-memory" };
+  }
+
+  const tableNames = Object.keys(REQUIRED_AUTH_SCHEMA);
+  const queryResult = await withTransientDbRetry(() =>
+    db.execute(sql`
+      SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME IN (${sql.join(tableNames.map(t => sql`${t}`), sql`, `)})
+    `)
+  );
+  const rows = Array.isArray(queryResult?.[0]) ? queryResult[0] : (queryResult || []);
+
+  const present = new Map();
+  for (const row of rows) {
+    const t = row.tableName || row.TABLE_NAME;
+    const c = row.columnName || row.COLUMN_NAME;
+    if (!t || !c) continue;
+    if (!present.has(t)) present.set(t, new Set());
+    present.get(t).add(c);
+  }
+
+  const missing = [];
+  for (const [table, cols] of Object.entries(REQUIRED_AUTH_SCHEMA)) {
+    const existingCols = present.get(table);
+    if (!existingCols) {
+      missing.push(table);
+      continue;
+    }
+    for (const col of cols) {
+      if (!existingCols.has(col)) {
+        missing.push(`${table}.${col}`);
+      }
+    }
+  }
+
+  return { ok: missing.length === 0, missing, mode: "mysql" };
+}
+
+/**
+ * Applies pending Drizzle SQL migrations at startup when ./drizzle exists.
+ */
+export async function runSafeMigrations(dbInstance = null) {
+  const db = dbInstance || await getDb();
+  if (!db) return { ran: false, reason: "no_database" };
+
+  const migrationsFolder = path.resolve(process.cwd(), "drizzle");
+  const journalPath = path.join(migrationsFolder, "meta", "_journal.json");
+  if (!fs.existsSync(journalPath)) {
+    return { ran: false, reason: "no_journal" };
+  }
+
+  await migrate(db, { migrationsFolder });
+  return { ran: true };
 }
 
 function storedUserRole(role) {
@@ -430,7 +505,20 @@ export async function getUserByIdentifier(identifier) {
     if (byEmail[0]) return byEmail[0];
 
     if (digits.length >= 10) {
-      const byPhone = await db.select().from(users).where(eq(users.phone, normalizePhone(raw))).limit(1);
+      const normalized = normalizePhone(raw);
+      const candidates = new Set([normalized]);
+      if (digits.length === 10) {
+        candidates.add(digits);
+        candidates.add(`+91${digits}`);
+      } else if (digits.length === 12 && digits.startsWith("91")) {
+        candidates.add(`+${digits}`);
+        candidates.add(digits.slice(2));
+      }
+      const byPhone = await db
+        .select()
+        .from(users)
+        .where(inArray(users.phone, Array.from(candidates)))
+        .limit(1);
       if (byPhone[0]) return byPhone[0];
     }
     return null;
@@ -473,17 +561,25 @@ export async function registerUser({ name, email, phone, password, role = "owner
     return newUser;
   }
 
-  await db.insert(users).values({
-    openId,
-    name: displayName,
-    email: normalizedEmail,
-    phone: normalizedPhone,
-    passwordHash: hash,
-    passwordSalt: salt,
-    loginMethod: "local_auth",
-    role: storedUserRole(role),
-    lastSignedIn: new Date(),
-  });
+  try {
+    await db.insert(users).values({
+      openId,
+      name: displayName,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      passwordHash: hash,
+      passwordSalt: salt,
+      loginMethod: "local_auth",
+      role: storedUserRole(role),
+      lastSignedIn: new Date(),
+    });
+  } catch (err) {
+    const code = err?.cause?.code || err?.code;
+    if (code === "ER_DUP_ENTRY") {
+      throw new Error("An account with this email or mobile number already exists.");
+    }
+    throw err;
+  }
   return await getUserByOpenId(openId);
 }
 
@@ -532,7 +628,9 @@ export async function recordUserSignIn(userId) {
     return user;
   }
 
-  await db.update(users).set({ lastSignedIn }).where(eq(users.id, userId));
+  await withTransientDbRetry(() =>
+    db.update(users).set({ lastSignedIn }).where(eq(users.id, userId))
+  );
   return getUserById(userId);
 }
 
@@ -608,38 +706,40 @@ export async function getBusinessesForUser(userId) {
     if (userId === 1 || userId === 2) return inMemoryBusinesses.filter(isWorkspaceAccessible);
     return list;
   }
-  return db
-    .select({
-      id: businesses.id,
-      name: businesses.name,
-      legalName: businesses.legalName,
-      businessType: businesses.businessType,
-      industry: businesses.industry,
-      email: businesses.email,
-      phone: businesses.phone,
-      addressLine1: businesses.addressLine1,
-      city: businesses.city,
-      state: businesses.state,
-      postalCode: businesses.postalCode,
-      gstin: businesses.gstin,
-      pan: businesses.pan,
-      status: businesses.status,
-      gstStatus: businesses.gstStatus,
-      country: businesses.country,
-      taxSystem: businesses.taxSystem,
-      financialYear: businesses.financialYear,
-      currency: businesses.currency,
-      locale: businesses.locale,
-      timezone: businesses.timezone,
-      onboardingStep: businesses.onboardingStep,
-      onboardingCompletedAt: businesses.onboardingCompletedAt,
-      membershipRole: businessMembers.role,
-      updatedAt: businesses.updatedAt,
-    })
-    .from(businessMembers)
-    .innerJoin(businesses, eq(businessMembers.businessId, businesses.id))
-    .where(and(eq(businessMembers.userId, userId), eq(businesses.status, "active")))
-    .orderBy(desc(businesses.updatedAt));
+  return withTransientDbRetry(() =>
+    db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        legalName: businesses.legalName,
+        businessType: businesses.businessType,
+        industry: businesses.industry,
+        email: businesses.email,
+        phone: businesses.phone,
+        addressLine1: businesses.addressLine1,
+        city: businesses.city,
+        state: businesses.state,
+        postalCode: businesses.postalCode,
+        gstin: businesses.gstin,
+        pan: businesses.pan,
+        status: businesses.status,
+        gstStatus: businesses.gstStatus,
+        country: businesses.country,
+        taxSystem: businesses.taxSystem,
+        financialYear: businesses.financialYear,
+        currency: businesses.currency,
+        locale: businesses.locale,
+        timezone: businesses.timezone,
+        onboardingStep: businesses.onboardingStep,
+        onboardingCompletedAt: businesses.onboardingCompletedAt,
+        membershipRole: businessMembers.role,
+        updatedAt: businesses.updatedAt,
+      })
+      .from(businessMembers)
+      .innerJoin(businesses, eq(businessMembers.businessId, businesses.id))
+      .where(and(eq(businessMembers.userId, userId), eq(businesses.status, "active")))
+      .orderBy(desc(businesses.updatedAt))
+  );
 }
 
 export async function getBusinessForUser(businessId, userId) {

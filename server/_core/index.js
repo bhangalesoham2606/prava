@@ -20,7 +20,7 @@ import { registerStorageProxy } from "./storageProxy.js";
 import apiRouter from "../routes/index.js";
 import { serveStatic, setupVite } from "./vite.js";
 import { sql } from "drizzle-orm";
-import { getDb } from "../db.js";
+import { getDb, verifyDatabaseSchema } from "../db.js";
 import { productionRuntimeMiddleware, publicServerError } from "./productionRuntime.js";
 import {
   assertProductionEnvironment,
@@ -210,8 +210,17 @@ async function startServer() {
       await db.execute(sql`select 1`);
       checks.database = "ok";
       // Schema readiness: a deploy that skipped its migrations must fail here
-      // rather than accept logins that cannot read users.accountStatus.
-      await db.execute(sql`select id, accountStatus from users limit 1`);
+      // rather than accept logins that cannot read users.accountStatus or otpChallenges.
+      const schema = await verifyDatabaseSchema(db);
+      if (!schema.ok) {
+        checks.schema = "missing";
+        return res.status(503).json({
+          status: "unavailable",
+          reason: "schema_drift",
+          missing: schema.missing,
+          checks,
+        });
+      }
       checks.schema = "current";
       if (startupState.migrations === "failed") {
         // A partially applied migration leaves unknown drift behind: stay unready
@@ -333,6 +342,15 @@ async function startServer() {
   // Clear OTP challenges that expired before this restart. Best-effort: a
   // maintenance failure must never prevent the server from serving traffic.
   if (dbPool) {
+    try {
+      const schema = await verifyDatabaseSchema(dbPool);
+      if (!schema.ok) {
+        console.error("[Database] Schema drift detected:", schema.missing);
+      }
+    } catch (error) {
+      console.error("[Database] Schema verification failed:", error?.message || error);
+    }
+
     try {
       const { runPersistentCleanupNow } = await import("../services/otp.service.js");
       await runPersistentCleanupNow();

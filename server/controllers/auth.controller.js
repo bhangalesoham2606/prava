@@ -114,7 +114,7 @@ export async function loginStep1(ctx, rawInput) {
     // Issue OTP Challenge for Admin
     const challenge = await issueOtpChallenge({
       identifier: normalizedEmail,
-      userId: user?.id || 1,
+      userId: user?.id ?? null,
       method: "email",
       purpose: "login",
     });
@@ -137,6 +137,10 @@ export async function loginStep1(ctx, rawInput) {
   if (!user) {
     loginAttempts.recordFailure(ctx.req);
     throw new HttpError(401, "Invalid email, mobile number, or password. Please verify your credentials and try again.");
+  }
+
+  if (user.accountStatus === "suspended") {
+    throw new HttpError(403, "This account has been suspended. Please contact support.");
   }
 
   // Validate Password
@@ -201,6 +205,10 @@ export async function loginStep2(ctx, rawInput) {
 
   if (!user) {
     throw new HttpError(404, "User account not found.");
+  }
+
+  if (user.accountStatus === "suspended") {
+    throw new HttpError(403, "This account has been suspended. Please contact support.");
   }
 
   user = await recordUserSignIn(user.id) || user;
