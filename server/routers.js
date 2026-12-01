@@ -647,6 +647,7 @@ export const appRouter = {
             const { revenue, expenses } = await getDocFinancialTotals(ctx.user.id, businessId);
             return generateSchedule3Financials({
               entityName: biz?.name,
+              cin: biz?.registrationNumber || "U72900MH2024PTC000000",
               revenue,
               expenses,
               isDynamic: true,

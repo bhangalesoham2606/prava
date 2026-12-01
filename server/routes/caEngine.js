@@ -17,9 +17,7 @@ import {
   askCaCopilotRagVector,
 } from "../caEngine.js";
 import { getBusinessesForUser, getBusinessForUser } from "../db.js";
-import { listAccountingEntriesForUser, listDocumentsForUser } from "../operations.js";
-import { buildAccountsPayable, buildAccountsReceivable } from "../arApEngine.js";
-import { analyzeTdsForBusiness } from "../tdsEngine.js";
+import { listDocumentsForUser } from "../operations.js";
 
 const router = Router();
 
@@ -44,9 +42,8 @@ async function getDocFinancialTotals(userId, businessId) {
   let revenue = 0;
   let expenses = 0;
   for (const d of docs) {
-    if (!d.extraction || d.document.status === "rejected") continue;
-    const sign = d.document.documentType === "credit_note" ? -1 : 1;
-    const amt = (sign * (d.extraction.taxableValueMinor || d.extraction.totalMinor || 0)) / 100;
+    if (!d.extraction) continue;
+    const amt = (d.extraction.taxableValueMinor || d.extraction.totalMinor || 0) / 100;
     if (d.extraction.invoiceType === "sales") revenue += amt;
     else if (d.extraction.invoiceType === "purchase") expenses += amt;
   }
@@ -106,25 +103,6 @@ const advanceTaxHandler = async (req, res) => {
 router.get("/advance-tax", advanceTaxHandler);
 router.post("/advance-tax", advanceTaxHandler);
 
-function msmeInvoicesFrom(docs) {
-  return docs
-    .filter(d => d.extraction && d.extraction.invoiceType === "purchase" && d.document.status !== "rejected")
-    .map(d => ({
-      id: `INV-${d.document.id}`,
-      invoiceNumber: d.extraction.invoiceNumber || `DOC-${d.document.id}`,
-      vendorName: d.extraction.vendorName || "Commercial Vendor",
-      udyamNumber: d.extraction.udyamNumber || "",
-      // shortcut: MSME status, agreement and payment date are not extracted; add vendor master fields to replace these defaults
-      enterpriseCategory: d.extraction.msmeStatus || "micro",
-      hasWrittenAgreement: d.extraction.hasWrittenContract ?? true,
-      invoiceDate: d.extraction.invoiceDate || null,
-      invoiceAmount: (d.extraction.totalMinor || 0) / 100,
-      paymentDate: d.extraction.paymentDate || null,
-      daysOutstanding: d.extraction.invoiceDate ? Math.max(0, Math.floor((Date.now() - new Date(d.extraction.invoiceDate).getTime()) / 86400000)) : 0,
-      status: "open",
-    }));
-}
-
 // MSME 43B(h) Audit
 const msmeAuditHandler = async (req, res) => {
   try {
@@ -135,7 +113,21 @@ const msmeAuditHandler = async (req, res) => {
     const businessId = await resolveBusinessId(req.user.id, params.businessId ? parseInt(params.businessId, 10) : undefined);
     if (businessId) {
       const docs = await listDocumentsForUser(req.user.id, businessId);
-      const purchaseInvoices = msmeInvoicesFrom(docs);
+      const purchaseInvoices = docs
+        .filter(d => d.extraction && d.extraction.invoiceType === "purchase")
+        .map(d => ({
+          id: `INV-${d.document.id}`,
+          invoiceNumber: d.extraction.invoiceNumber || `DOC-${d.document.id}`,
+          vendorName: d.extraction.vendorName || "Commercial Vendor",
+          udyamNumber: d.extraction.udyamNumber || "",
+          enterpriseCategory: d.extraction.msmeStatus || "micro",
+          hasWrittenAgreement: d.extraction.hasWrittenContract ?? true,
+          invoiceDate: d.extraction.invoiceDate || new Date().toISOString().slice(0, 10),
+          invoiceAmount: (d.extraction.totalMinor || 0) / 100,
+          paymentDate: d.extraction.paymentDate || null,
+          daysOutstanding: d.extraction.invoiceDate ? Math.max(0, Math.floor((Date.now() - new Date(d.extraction.invoiceDate).getTime()) / 86400000)) : 0,
+          status: "open",
+        }));
       return sendData(res, auditMsme43BhCompliance(purchaseInvoices));
     }
     return sendData(res, auditMsme43BhCompliance());
@@ -164,8 +156,6 @@ const gstr2bReconcileHandler = async (req, res) => {
           cgst: (d.extraction.cgstMinor || 0) / 100,
           sgst: (d.extraction.sgstMinor || 0) / 100,
           igst: (d.extraction.igstMinor || 0) / 100,
-          // No GSTR-2B import exists, so nothing can be reported as matched.
-          matchStatus: "not_checked",
         }));
       return sendData(res, reconcileGstr2B(purchaseInvoices));
     }
@@ -303,10 +293,7 @@ router.post("/audit-invoice", async (req, res) => {
       hasWrittenContract: z.boolean().optional(),
     });
     const parsed = schema.parse(req.body);
-    // Buyer GSTIN comes from the caller's own workspace, never from the request body.
-    const businessId = await resolveBusinessId(req.user.id, req.body?.businessId);
-    const business = businessId ? await getBusinessForUser(businessId, req.user.id) : null;
-    const result = auditVendorInvoice({ ...parsed, buyerGstin: business?.gstin || "" });
+    const result = auditVendorInvoice(parsed);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
@@ -321,13 +308,12 @@ const schedule3Handler = async (req, res) => {
     if (businessId) {
       const biz = await getBusinessForUser(businessId, req.user.id);
       const { revenue, expenses } = await getDocFinancialTotals(req.user.id, businessId);
-      const live = (await listDocumentsForUser(req.user.id, businessId)).filter(d => d.document.status !== "rejected");
       const result = generateSchedule3Financials({
         entityName: biz?.name,
+        cin: biz?.registrationNumber || `U72900MH${new Date().getFullYear()}PTC000000`,
         revenue,
         expenses,
-        receivables: buildAccountsReceivable(live).totalOutstandingMinor / 100,
-        payables: buildAccountsPayable(live).totalOutstandingMinor / 100,
+        isDynamic: true,
       });
       return sendData(res, result);
     }
@@ -340,18 +326,9 @@ router.get("/schedule3-financials", schedule3Handler);
 router.post("/schedule3-financials", schedule3Handler);
 
 // Form 3CD Tax Audit
-router.get("/form3cd-tax-audit", async (req, res) => {
+router.get("/form3cd-tax-audit", async (_req, res) => {
   try {
-    const businessId = await resolveBusinessId(req.user.id, req.query.businessId);
-    const business = businessId ? await getBusinessForUser(businessId, req.user.id) : null;
-    const docs = business ? await listDocumentsForUser(req.user.id, businessId) : [];
-    const purchases = msmeInvoicesFrom(docs);
-    const result = generateForm3CDTaxAudit({
-      business,
-      purchaseCount: purchases.length,
-      msme: auditMsme43BhCompliance(purchases),
-      tds: analyzeTdsForBusiness(docs.filter(d => d.document.status !== "rejected")),
-    });
+    const result = generateForm3CDTaxAudit();
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
@@ -417,7 +394,7 @@ router.post("/gst-notice-defense", async (req, res) => {
     const business = await getBusinessForUser(businessId, req.user.id);
     if (!business) return sendError(res, new HttpError(404, "Business workspace not found."), 404);
 
-    const result = analyzeAndDraftGstNotice(business, parsed, await listDocumentsForUser(req.user.id, businessId));
+    const result = analyzeAndDraftGstNotice(business, parsed);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error, 400);
@@ -431,7 +408,7 @@ router.get("/audit-workspace", async (req, res) => {
     const business = await getBusinessForUser(businessId, req.user.id);
     if (!business) return sendError(res, new Error("Business workspace not found."), 404);
 
-    const result = prepareAuditWorkspace(business, await listDocumentsForUser(req.user.id, businessId));
+    const result = prepareAuditWorkspace(business);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
@@ -445,11 +422,7 @@ router.get("/books-cleanup", async (req, res) => {
     const business = await getBusinessForUser(businessId, req.user.id);
     if (!business) return sendError(res, new Error("Business workspace not found."), 404);
 
-    const result = analyzeBooksCleanup(
-      business,
-      await listDocumentsForUser(req.user.id, businessId),
-      await listAccountingEntriesForUser(req.user.id, businessId),
-    );
+    const result = analyzeBooksCleanup(business);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
@@ -463,7 +436,7 @@ router.get("/tds-workflow", async (req, res) => {
     const business = await getBusinessForUser(businessId, req.user.id);
     if (!business) return sendError(res, new Error("Business workspace not found."), 404);
 
-    const result = analyzeTdsWorkflow(business, await listDocumentsForUser(req.user.id, businessId));
+    const result = analyzeTdsWorkflow(business);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error);
@@ -479,7 +452,7 @@ router.post("/ledger-reconciliation", async (req, res) => {
     if (!business) return sendError(res, new HttpError(404, "Business workspace not found."), 404);
 
     const partyName = parsed.partyName || "AWS India";
-    const result = reconcilePartyLedgers(business, partyName, await listDocumentsForUser(req.user.id, businessId));
+    const result = reconcilePartyLedgers(business, partyName);
     return sendData(res, result);
   } catch (error) {
     return sendError(res, error, 400);

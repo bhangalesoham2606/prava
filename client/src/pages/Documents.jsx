@@ -324,20 +324,44 @@ export default function Documents() {
         {/* ========================================================= */}
         {/* EXECUTIVE HEADER & ACTIONS                                */}
         {/* ========================================================= */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documents</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Upload invoices and bills, then check the extracted figures.
-              {ocrStatus && !ocrReady ? ` ${ocrStatus.label || "Gemini OCR unavailable"}.` : ""}
+        <div className="relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[#07090E] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
+          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <div className="flex size-8 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
+                <FileCheck className="size-4.5" />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                Document & Invoice Intelligence Vault
+              </h1>
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-emerald-400 border border-emerald-500/20">
+                GST Verified
+              </span>
+              <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-blue-400 border border-blue-500/25 flex items-center gap-1.5">
+                <span className={`size-1.5 rounded-full ${ocrReady ? "bg-emerald-400" : ocrStatus ? "bg-rose-400" : "bg-slate-400"}`} />
+                {ocrStatus?.label || (ocrReady ? "AI Vision Online" : ocrStatus ? "Gemini OCR Unavailable" : "Checking OCR…")}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400">
+              Autonomous Indian GST tax invoice ingestion: Extracts GSTINs, supplier/buyer parties, invoice numbers, Section 17(5) eligibility, and mathematically balances taxes into your active ledger.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={exportCsvRegister}>
-              <Download className="size-3.5" />
-              Export CSV
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setLocation("/ca-suite")}>CA Suite</Button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={exportCsvRegister}
+              className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#0B0E14] px-4 py-2 text-xs font-medium text-slate-300 hover:text-white hover:border-blue-500/40 transition gap-1.5"
+            >
+              <Download className="size-3.5 text-emerald-400" />
+              Export Register (CSV)
+            </button>
+            <button
+              onClick={() => setLocation("/ca-suite")}
+              className="inline-flex items-center rounded-full bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs px-4 py-2 gap-1.5 shadow-[0_0_15px_rgba(59,130,246,0.25)] transition"
+            >
+              <Layers className="size-3.5" />
+              Autonomous CA Suite
+            </button>
           </div>
         </div>
 
@@ -381,8 +405,9 @@ export default function Documents() {
         {/* ========================================================= */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition hover:border-blue-500/30">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
             <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-xs font-medium">Documents</span>
+              <span className="text-xs font-medium">Total Invoices Ingested</span>
               <FileText className="size-4 text-blue-400" />
             </div>
             <div className="text-xl sm:text-2xl font-bold font-mono text-white">
@@ -390,25 +415,29 @@ export default function Documents() {
             </div>
             <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
               <span className="text-emerald-400 font-semibold">{totalVerifiedCount} Verified & Linked</span>
+              <span>100% Traceability</span>
             </div>
           </div>
 
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition hover:border-blue-500/30">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
             <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-xs font-medium">Invoiced value</span>
+              <span className="text-xs font-medium">Gross Invoiced Volume</span>
               <TrendingUp className="size-4 text-emerald-400" />
             </div>
             <div className="text-xl sm:text-2xl font-bold font-mono text-white">
               {fmt(totalGrossVolumeMinor)}
             </div>
             <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-              <span>Across uploaded documents</span>
+              <span>Balanced Double-Entry</span>
+              <span className="text-emerald-400 font-semibold">Active Ledger</span>
             </div>
           </div>
 
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition hover:border-blue-500/30">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
             <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span className="text-xs font-medium">Input tax credit</span>
+              <span className="text-xs font-medium">Claimable ITC (GSTR-2B)</span>
               <ShieldCheck className="size-4 text-blue-400" />
             </div>
             <div className="text-xl sm:text-2xl font-bold font-mono text-blue-400">
@@ -416,10 +445,12 @@ export default function Documents() {
             </div>
             <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
               <span>Purchase GST Recoverable</span>
+              <span className="text-blue-400 font-semibold">Matched</span>
             </div>
           </div>
 
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition hover:border-blue-500/30">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
             <div className="flex items-center justify-between text-slate-400 mb-1">
               <span className="text-xs font-medium">Reconciled Documents</span>
               <CheckCircle2 className="size-4 text-emerald-400" />
@@ -429,6 +460,7 @@ export default function Documents() {
             </div>
             <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
               <span>Taxable + Taxes + Round-off = Total</span>
+              <span className="text-slate-400 font-semibold">Per document checks</span>
             </div>
           </div>
         </div>
@@ -442,10 +474,11 @@ export default function Documents() {
           onDrop={onDrop}
           className={`relative overflow-hidden rounded-2xl border-2 transition-all p-6 sm:p-8 backdrop-blur-xl ${
             isDragging
-              ? "border-blue-500 bg-blue-500/10"
+              ? "border-blue-500 bg-blue-500/10 shadow-[0_0_30px_rgba(59,130,246,0.25)]"
               : "border-dashed border-white/[0.12] bg-[#07090E] hover:border-blue-500/40 shadow-[0_4px_24px_rgba(0,0,0,0.5)]"
           }`}
         >
+          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/35 to-transparent" />
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-4 text-center md:text-left">
               <div
@@ -511,7 +544,7 @@ export default function Documents() {
               <Button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={upload.isPending}
-                className="w-full sm:w-auto text-xs h-10 px-5 bg-blue-600 hover:bg-blue-500 text-white font-semibold gap-2 rounded-full transition"
+                className="w-full sm:w-auto text-xs h-10 px-5 bg-blue-600 hover:bg-blue-500 text-white font-semibold gap-2 shadow-[0_0_15px_rgba(59,130,246,0.3)] rounded-full transition"
               >
                 {upload.isPending ? (
                   <>

@@ -1,3 +1,4 @@
+import { ElectricHorizonBackground } from "@/components/ElectricHorizonBackground";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,7 @@ export default function CaLogin() {
   return (
     <div className="relative flex min-h-screen flex-col bg-[#030405] text-[#F5F7FA] overflow-hidden selection:bg-blue-600/30 selection:text-white">
       {/* Planetary Horizon Glow */}
+      <ElectricHorizonBackground variant="hero" />
 
       {/* Top Header */}
       <header className="relative z-10 border-b border-white/[0.08] bg-[#030405]/80 backdrop-blur-md px-6 py-4">
@@ -118,6 +120,7 @@ export default function CaLogin() {
 
           {/* Right Login Card */}
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#07090E] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.8)] sm:p-10">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent" />
             <div className="pointer-events-none absolute left-1/2 -top-12 h-20 w-1/2 -translate-x-1/2 rounded-full bg-blue-500/10 blur-xl" />
 
             <div className="relative z-10 mb-6">
@@ -170,7 +173,7 @@ export default function CaLogin() {
               <button
                 type="submit"
                 disabled={caLogin.isPending || !email || !password}
-                className="mt-2 h-11 w-full inline-flex items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500 transition disabled:opacity-50"
+                className="mt-2 h-11 w-full inline-flex items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white shadow-[0_0_20px_rgba(59,130,246,0.3)] hover:bg-blue-500 transition disabled:opacity-50"
               >
                 {caLogin.isPending ? (
                   <>

@@ -1141,13 +1141,6 @@ export function healDocumentRecord(item, db = null) {
   return item;
 }
 
-export async function listAccountingEntriesForUser(userId, businessId) {
-  await requireMember(userId, businessId);
-  const db = await getDb();
-  if (!db) return inMemoryAccountingEntries.filter(e => e.businessId === businessId);
-  return db.select().from(accountingEntries).where(eq(accountingEntries.businessId, businessId));
-}
-
 export async function listDocumentsForUser(userId, businessId, taskId) {
   await requireMember(userId, businessId);
   const db = await getDb();

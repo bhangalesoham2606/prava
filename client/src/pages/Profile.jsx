@@ -273,9 +273,15 @@ export default function Profile() {
         {/* Page Header */}
         <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Account & Security</h1>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-muted-foreground">
+              <ShieldCheck className="size-3.5 text-primary" />
+              Account &amp; Security
+            </div>
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Account Settings &amp; Security
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your profile, password, sessions and business details.
+              Manage your personal identity, password credentials, active sessions, and business profile.
             </p>
           </div>
 

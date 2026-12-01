@@ -67,7 +67,7 @@ export default function AskPrava() {
                 id: `assistant-err-${Date.now()}`,
                 role: "assistant",
                 content: `I encountered an issue querying your business ledger: ${err.message}. Please try rephrasing your question.`,
-                actions: [{ label: "Return to Dashboard", path: "/dashboard", variant: "outline" }],
+                actions: [{ label: "Return to Command Center", path: "/dashboard", variant: "outline" }],
                 timestamp: new Date(),
             };
             setMessages((prev) => [...prev, errorMsg]);
@@ -137,7 +137,7 @@ export default function AskPrava() {
                 {/* Header */}
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                        <div className="flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.2)]">
                             <Bot className="size-5" />
                         </div>
                         <div>
@@ -169,11 +169,12 @@ export default function AskPrava() {
                     ref={scrollRef}
                     className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070A12] flex-1 overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-5"
                 >
+                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
                     <div className="pointer-events-none absolute left-1/2 -top-12 h-24 w-2/3 -translate-x-1/2 rounded-full bg-cyan-500/[0.05] blur-xl" />
 
                     {messages.length === 0 ? (
                         <div className="relative z-10 flex h-full flex-col items-center justify-center text-center p-6">
-                            <div className="flex size-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                            <div className="flex size-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
                                 <Sparkles className="size-7" />
                             </div>
                             <h2 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -193,13 +194,13 @@ export default function AskPrava() {
                                           "What is our estimated GST liability?",
                                           "Do we have any invoice from AWS or Google?",
                                           "Take me to documents & invoices",
-                                          "Open CA Review",
+                                          "Open Autonomous CA Review Desk",
                                       ]
                                 ).map((promptText, i) => (
                                     <button
                                         key={i}
                                         onClick={() => handleSend(promptText)}
-                                        className="rounded-full border border-white/[0.08] bg-[#0B0F19] px-4 py-2 text-xs font-medium text-slate-300 shadow-sm transition hover:border-cyan-500/40 hover:text-white"
+                                        className="rounded-full border border-white/[0.08] bg-[#0B0F19] px-4 py-2 text-xs font-medium text-slate-300 shadow-sm transition hover:border-cyan-500/40 hover:text-white hover:shadow-[0_0_12px_rgba(34,211,238,0.15)]"
                                     >
                                         {promptText} →
                                     </button>
@@ -221,7 +222,7 @@ export default function AskPrava() {
                                     className={`flex gap-3 text-xs ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                                 >
                                     {msg.role === "assistant" && (
-                                        <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                                        <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.15)]">
                                             <Bot className="size-4" />
                                         </div>
                                     )}
@@ -229,7 +230,7 @@ export default function AskPrava() {
                                     <div
                                         className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4.5 ${
                                             msg.role === "user"
-                                                ? "rounded-tr-none bg-sky-600 text-white border border-sky-400/30"
+                                                ? "rounded-tr-none bg-sky-600 text-white border border-sky-400/30 shadow-[0_0_15px_rgba(2,132,199,0.3)]"
                                                 : msg.isOutOfScope
                                                 ? "rounded-tl-none border border-amber-500/30 bg-amber-950/20 text-slate-200"
                                                 : isMissingDataNotice
@@ -253,7 +254,7 @@ export default function AskPrava() {
 
                                         {/* Distinct Futuristic Redirect Directive Banner if requested */}
                                         {redirectAction && (
-                                            <div className="mb-3 rounded-xl border border-cyan-500/40 bg-gradient-to-r from-cyan-950/40 to-[#0E1424] p-3 text-slate-200 flex items-center justify-between gap-3">
+                                            <div className="mb-3 rounded-xl border border-cyan-500/40 bg-gradient-to-r from-cyan-950/40 to-[#0E1424] p-3 text-slate-200 shadow-[0_0_15px_rgba(34,211,238,0.15)] flex items-center justify-between gap-3">
                                                 <div className="flex items-center gap-2.5">
                                                     <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cyan-400 text-black">
                                                         <Compass className="size-4" />
@@ -270,7 +271,7 @@ export default function AskPrava() {
                                                 <Button
                                                     size="sm"
                                                     onClick={() => setLocation(redirectAction.path)}
-                                                    className="bg-cyan-400 text-black font-semibold hover:bg-cyan-300 rounded-xl text-xs shrink-0"
+                                                    className="bg-cyan-400 text-black font-semibold hover:bg-cyan-300 shadow-[0_0_12px_#22d3ee] rounded-xl text-xs shrink-0"
                                                 >
                                                     <span>Open Tool</span>
                                                     <ArrowRight className="size-3.5 ml-1" />
@@ -368,7 +369,7 @@ export default function AskPrava() {
                         <button
                             type="submit"
                             disabled={!input.trim() || askMutation.isPending}
-                            className="inline-flex items-center rounded-xl bg-cyan-400 px-4 py-2 text-xs font-semibold text-black hover:bg-cyan-300 disabled:opacity-40 transition"
+                            className="inline-flex items-center rounded-xl bg-cyan-400 px-4 py-2 text-xs font-semibold text-black shadow-[0_0_15px_#22d3ee] hover:bg-cyan-300 disabled:opacity-40 transition"
                         >
                             <Send className="mr-1.5 size-3.5" />
                             Send

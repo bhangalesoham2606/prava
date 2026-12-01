@@ -27,7 +27,7 @@ const badgeVariants = cva(
         info:
           "border-sky-500/25 bg-sky-500/10 text-sky-400",
         accent:
-          "border-sky-500/30 bg-sky-500/15 text-sky-300",
+          "border-sky-500/30 bg-sky-500/15 text-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.15)]",
       },
     },
     defaultVariants: {

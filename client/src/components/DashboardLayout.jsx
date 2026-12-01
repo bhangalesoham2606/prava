@@ -1,5 +1,6 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { PravaLogoIcon, PravaMark } from "@/components/PravaMark";
+import { ElectricHorizonBackground } from "@/components/ElectricHorizonBackground";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
     DropdownMenu,
@@ -64,31 +65,31 @@ import { Streamdown } from "streamdown";
 // ─── Professional Enterprise Nav Groups ──────────────────────────────────────
 const navGroups = [
     {
-        category: "Overview",
+        category: "OVERVIEW & INTELLIGENCE",
         items: [
-            { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
-            { icon: Sparkles, label: "Ask Prava", path: "/assistant" },
+            { icon: LayoutDashboard, label: "Command Center", path: "/dashboard" },
+            { icon: Sparkles, label: "Ask Prava AI", path: "/assistant" },
         ],
     },
     {
-        category: "Finance",
+        category: "FINANCE & DOCUMENTS",
         items: [
-            { icon: WalletCards, label: "Money", path: "/money" },
+            { icon: WalletCards, label: "Money In & Out", path: "/money" },
             { icon: FilePenLine, label: "Invoice Studio", path: "/invoice-studio" },
-            { icon: FileText, label: "Documents", path: "/documents" },
-            { icon: ClipboardCheck, label: "Tasks", path: "/tasks" },
+            { icon: FileText, label: "Documents & Vault", path: "/documents" },
+            { icon: ClipboardCheck, label: "Action Items", path: "/tasks" },
         ],
     },
     {
-        category: "Tax & CA",
+        category: "TAXES & CA ADVISORY",
         items: [
-            { icon: Receipt, label: "Taxes", path: "/tax" },
-            { icon: Scale, label: "CA Suite", path: "/ca-suite" },
-            { icon: UserCheck, label: "CA Review", path: "/ca-review" },
+            { icon: Receipt, label: "Taxes & Compliance", path: "/tax" },
+            { icon: Scale, label: "Autonomous CA Suite", path: "/ca-suite" },
+            { icon: UserCheck, label: "CA Review Desk", path: "/ca-review" },
         ],
     },
     {
-        category: "Settings",
+        category: "WORKSPACE & SETTINGS",
         items: [
             { icon: Building2, label: "Business Profile", path: "/onboarding" },
             { icon: ShieldCheck, label: "Account & Security", path: "/profile" },
@@ -181,8 +182,9 @@ function CurrencyMatrixWidget() {
                 className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-white/[0.03]"
             >
                 <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-xs text-slate-400">
-                        Currency
+                    <span className="size-1.5 shrink-0 rounded-full bg-cyan-400" />
+                    <span className="truncate text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+                        FX MATRIX · LIVE
                     </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
@@ -416,17 +418,20 @@ function QuickCopilotDrawer({ isOpen, onClose }) {
                 className="relative flex h-full w-full max-w-lg flex-col border-l border-white/[0.08] bg-[#070A12] shadow-2xl"
             >
                 {/* Neon Top Rail */}
-                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-cyan-400 to-indigo-500" />
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-cyan-400 to-indigo-500 shadow-[0_0_12px_#38BDF8]" />
 
                 {/* Drawer Header */}
                 <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
                     <div className="flex items-center gap-3">
-                        <div className="flex size-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                        <div className="flex size-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.2)]">
                             <Bot className="size-5" />
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
-                                <h3 className="text-sm font-bold text-white tracking-tight">Ask Prava</h3>
+                                <h3 className="text-sm font-bold text-white tracking-tight">PRAVA // QUICK COPILOT</h3>
+                                <span className="rounded-full bg-cyan-500/10 px-2 py-0.5 text-[8px] font-mono font-medium text-cyan-400 border border-cyan-500/25">
+                                    LEDGER-GROUNDED
+                                </span>
                             </div>
                             <p className="text-[10px] font-mono text-slate-400">
                                 Real-time answers based on invoices, vendors & GST.
@@ -445,7 +450,7 @@ function QuickCopilotDrawer({ isOpen, onClose }) {
                 <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
                     {messages.length === 0 ? (
                         <div className="flex h-full flex-col items-center justify-center text-center p-4">
-                            <div className="flex size-12 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                            <div className="flex size-12 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
                                 <Sparkles className="size-6" />
                             </div>
                             <h4 className="mt-3 text-sm font-bold text-white">Ask anything about invoices & records</h4>
@@ -480,7 +485,7 @@ function QuickCopilotDrawer({ isOpen, onClose }) {
                                 <div
                                     className={`max-w-[85%] rounded-2xl p-3.5 ${
                                         msg.role === "user"
-                                            ? "rounded-tr-none bg-sky-600 text-white"
+                                            ? "rounded-tr-none bg-sky-600 text-white shadow-[0_0_12px_rgba(2,132,199,0.3)]"
                                             : "rounded-tl-none border border-white/[0.08] bg-[#0B0F19] text-slate-200 shadow-md"
                                     }`}
                                 >
@@ -596,6 +601,7 @@ export default function DashboardLayout({ children }) {
     if (!user && error) {
         return (
             <div className="relative flex min-h-screen items-center justify-center bg-[#030712] p-4 text-white overflow-hidden">
+                <ElectricHorizonBackground variant="hero" />
                 <div className="brandgenie-card relative z-10 flex max-w-md w-full flex-col items-center gap-6 p-8 text-center shadow-2xl backdrop-blur-2xl">
                     <PravaMark size="lg" />
                     <div>
@@ -618,6 +624,7 @@ export default function DashboardLayout({ children }) {
     if (!user) {
         return (
             <div className="relative flex min-h-screen items-center justify-center bg-[#030712] p-4 text-white overflow-hidden">
+                <ElectricHorizonBackground variant="hero" />
                 <div className="brandgenie-card relative z-10 flex max-w-md w-full flex-col items-center gap-6 p-8 text-center shadow-2xl backdrop-blur-2xl">
                     <PravaMark size="lg" />
                     <div>
@@ -664,7 +671,8 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
         retry: false,
     });
     const pendingDocumentCount = financeSummary.data?.counts?.pendingDocuments ?? 0;
-    
+    const hasLedgerActivity = Boolean(financeSummary.data?.hasActivity);
+
     const billing = useQuery({
         queryKey: ["billing", "snapshot", activeBusiness?.id],
         queryFn: () => api.billing.snapshot({ businessId: activeBusiness.id }),
@@ -779,11 +787,15 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                     {/* ── SIDEBAR HUD HEADER ────────────────────────────────────────── */}
                     <SidebarHeader className="relative h-14 justify-center border-b border-white/[0.08] px-3 z-10 bg-[#070A12]">
                         <div className="flex items-center gap-3 w-full">
-                            {isCollapsed && (
-                                <button onClick={toggleSidebar} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-white" aria-label="Expand navigation">
-                                    <PanelLeft className="size-4" />
-                                </button>
-                            )}
+                            <motion.button
+                                onClick={toggleSidebar}
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0B0F19] text-slate-400 hover:text-white hover:border-cyan-500/40 transition shadow-xs"
+                                aria-label="Toggle navigation"
+                            >
+                                <PanelLeft className="size-4" />
+                            </motion.button>
 
                             {!isCollapsed && (
                                 <motion.div
@@ -831,10 +843,17 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                                 tooltip={item.label}
                                                 className={`relative h-9 rounded-xl px-3 transition-colors duration-180 ${
                                                     isActive
-                                                        ? "bg-white/[0.08] text-white font-medium"
+                                                        ? "bg-gradient-to-r from-cyan-500/20 via-sky-500/10 to-transparent text-white border border-cyan-500/40 font-medium shadow-[0_0_15px_rgba(34,211,238,0.15)]"
                                                         : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
                                                 }`}
                                             >
+                                                {isActive && (
+                                                    <motion.div
+                                                        layoutId="sidebar-active-pill"
+                                                        transition={{ type: "spring", stiffness: 480, damping: 26 }}
+                                                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r bg-cyan-400 shadow-[0_0_8px_#22d3ee]"
+                                                    />
+                                                )}
                                                 <Icon className={`size-3.5 shrink-0 ${isActive ? "text-cyan-400" : "text-slate-400"}`} />
                                                 <span className="flex-1 truncate text-xs">{item.label}</span>
                                             </SidebarMenuButton>
@@ -848,7 +867,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                 <div key={group.category} className="space-y-1.5">
                                     {!isCollapsed && (
                                         <div className="flex items-center justify-between px-3 pb-0.5 pt-1">
-                                            <span className="text-[11px] font-medium text-slate-500">
+                                            <span className="text-[9px] font-mono tracking-wider font-semibold text-slate-400 uppercase">
                                                 {group.category}
                                             </span>
                                         </div>
@@ -866,14 +885,21 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                                         tooltip={item.label}
                                                         className={`relative h-9 rounded-xl px-3 transition-colors duration-180 ${
                                                             isActive
-                                                                ? "bg-white/[0.08] text-white font-medium"
-                                                                : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                                                                ? "bg-gradient-to-r from-sky-500/20 via-cyan-500/10 to-transparent text-white border border-cyan-500/40 font-medium shadow-[0_0_15px_rgba(34,211,238,0.15)]"
+                                                                : "text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
                                                         }`}
                                                     >
+                                                        {isActive && (
+                                                            <motion.div
+                                                                layoutId="sidebar-active-pill"
+                                                                transition={{ type: "spring", stiffness: 480, damping: 26 }}
+                                                                className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r bg-cyan-400 shadow-[0_0_8px_#22d3ee]"
+                                                            />
+                                                        )}
 
                                                         <Icon
                                                             className={`size-3.5 shrink-0 ${
-                                                                isActive ? "text-white" : "text-slate-400"
+                                                                isActive ? "text-cyan-400" : "text-slate-400 group-hover:text-white"
                                                             }`}
                                                         />
 
@@ -970,7 +996,9 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                                 <p className="text-xs font-medium text-white truncate leading-tight">
                                                     {user?.name || "Business Owner"}
                                                 </p>
-                                                
+                                                <span className="rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.2 text-[8px] font-mono font-medium">
+                                                    PRO
+                                                </span>
                                             </div>
                                             <p className="text-[10px] text-slate-400 font-normal truncate mt-0.5 font-mono">
                                                 {user?.email || "verified"}
@@ -1024,6 +1052,13 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
 
             {/* ── MAIN CONTENT AREA (Futuristic HUD Top Navbar & Canvas) ── */}
             <SidebarInset className="bg-[#030712] relative z-10 min-h-screen text-white">
+                {/* ── SIGNATURE HORIZON DEPTH (COMMAND CENTER ONLY) ──────────────── */}
+                {location === "/dashboard" && (
+                    <div className="pointer-events-none absolute inset-x-0 top-0 z-0 opacity-35">
+                        <ElectricHorizonBackground variant="header" />
+                    </div>
+                )}
+
                 {/* ── FUTURISTIC HUD TOP BAR ─────────────────────────────────────── */}
                 <div className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#030712]/85 px-4 sm:px-6 lg:px-8 backdrop-blur-xl">
                     <div className="flex min-w-0 items-center gap-3">
@@ -1032,6 +1067,10 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                             className="size-8 rounded-xl border border-white/[0.08] bg-[#0B0F19] text-slate-400 hover:border-slate-700 hover:text-white shadow-xs focus-visible:ring-2 focus-visible:ring-blue-500"
                         />
                         <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-slate-400 font-medium hidden sm:inline">
+                                Workspace
+                            </span>
+                            <span className="text-xs text-slate-600 hidden sm:inline">/</span>
                             {activeMenuItem ? (
                                 <span className="text-xs font-semibold text-white tracking-tight">
                                     {activeMenuItem.label}
@@ -1045,9 +1084,34 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2 xl:gap-2.5">
-                        {pendingDocumentCount > 0 && (
-                            <button onClick={() => setLocation("/documents")} className="hidden lg:inline text-xs text-amber-400 hover:underline">
-                                {pendingDocumentCount} pending review
+                        {/* Ledger telemetry derived from persisted documents */}
+                        <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#0B0F19] px-2.5 py-1">
+                            <span
+                                className={`size-1.5 rounded-full ${
+                                    pendingDocumentCount > 0
+                                        ? "bg-amber-400"
+                                        : hasLedgerActivity
+                                        ? "bg-emerald-400"
+                                        : "bg-slate-500"
+                                }`}
+                            />
+                            <span className="text-[10px] font-medium text-slate-300">
+                                {pendingDocumentCount > 0
+                                    ? `${pendingDocumentCount} Pending Review`
+                                    : hasLedgerActivity
+                                    ? "Ledger Synced"
+                                    : "No Ledger Entries"}
+                            </span>
+                        </div>
+
+                        {/* Admin Link if authorized */}
+                        {user?.role === "admin" && (
+                            <button
+                                onClick={() => setLocation("/admin")}
+                                className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/20 hover:text-white transition"
+                            >
+                                <ShieldCheck className="size-3.5 text-blue-400" />
+                                <span>Platform Admin</span>
                             </button>
                         )}
 
@@ -1066,7 +1130,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                             className="flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0B0F19] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-blue-500/40 hover:text-white"
                         >
                             <Sparkles className="size-3.5 text-blue-400" />
-                            <span className="tracking-tight">Ask Prava</span>
+                            <span className="tracking-tight">Ask Prava…</span>
                             <kbd className="hidden sm:inline rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
                                 ⌘K
                             </kbd>

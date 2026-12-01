@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { ElectricHorizonBackground } from "@/components/ElectricHorizonBackground";
 import { PravaMark } from "@/components/PravaMark";
 import { Button } from "@/components/ui/button";
 import { startLogin } from "@/const";
@@ -39,11 +40,13 @@ export default function InvitationAcceptance() {
   if (!loading && !user) {
     return (
       <div className="relative grid min-h-screen place-items-center bg-[#030712] px-5 text-white overflow-hidden">
+        <ElectricHorizonBackground variant="hero" />
         <div className="relative z-10 w-full max-w-md text-center">
           <div className="flex justify-center mb-6">
             <PravaMark size="lg" />
           </div>
           <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-8 shadow-2xl backdrop-blur-xl">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
             <div className="mx-auto flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-sm">
               <ShieldCheck className="size-5" />
             </div>
@@ -67,11 +70,13 @@ export default function InvitationAcceptance() {
 
   return (
     <div className="relative grid min-h-screen place-items-center bg-[#030712] px-5 text-center text-white overflow-hidden">
+      <ElectricHorizonBackground variant="hero" />
       <div className="relative z-10 w-full max-w-md">
         <div className="flex justify-center mb-6">
           <PravaMark size="lg" />
         </div>
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-8 shadow-2xl backdrop-blur-xl">
+          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
           {accept.isSuccess ? (
             <>
               <div className="mx-auto flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15 text-cyan-400 shadow-sm">

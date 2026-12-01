@@ -216,7 +216,7 @@ export const api = {
     gstnFilingJson: (params) => apiFetch("/ca-engine/gstn-filing-json", { method: "POST", body: JSON.stringify(params || {}) }),
     auditInvoice: (body) => apiFetch("/ca-engine/audit-invoice", { method: "POST", body: JSON.stringify(body) }),
     schedule3Financials: (params) => apiFetch("/ca-engine/schedule3-financials", { method: "POST", body: JSON.stringify(params || {}) }),
-    form3CdTaxAudit: (params) => apiFetch(`/ca-engine/form3cd-tax-audit${params?.businessId ? `?businessId=${encodeURIComponent(params.businessId)}` : ""}`),
+    form3CdTaxAudit: () => apiFetch("/ca-engine/form3cd-tax-audit"),
     askCopilot: (body) => apiFetch("/ca-engine/ask-copilot", { method: "POST", body: JSON.stringify(body) }),
     gstNoticeDefense: (body) => apiFetch("/ca-engine/gst-notice-defense", { method: "POST", body: JSON.stringify(body || {}) }),
     auditWorkspace: (params) => apiFetch(`/ca-engine/audit-workspace${params?.businessId ? `?businessId=${encodeURIComponent(params.businessId)}` : ""}`),

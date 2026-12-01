@@ -82,11 +82,18 @@ export default function Tasks() {
             <div className="relative mx-auto max-w-5xl space-y-6 py-2">
                 {/* Header Banner */}
                 <AnimatedSection className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-xl">
+                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent pointer-events-none" />
                     <div className="flex items-center gap-2">
+                        <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
+                            <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
+                            ACCOUNTABLE WORKFLOW ENGINE
+                        </span>
                     </div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tasks</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Prepare returns and reviews, and send them to your CA.
+                    <h1 className="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-white">
+                        Transform Finance Requests into <span className="text-slate-400">Guided Workflows</span>
+                    </h1>
+                    <p className="mt-2 text-xs text-slate-400 leading-relaxed max-w-2xl">
+                        Prava collects required source documents, identifies missing information, calculates statutory amounts, and routes work directly to your CA for certification.
                     </p>
                 </AnimatedSection>
 
@@ -94,6 +101,7 @@ export default function Tasks() {
                     <>
                         {/* Initialize Workflow Panel */}
                         <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-md">
+                            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent pointer-events-none" />
                             <div className="space-y-1">
                                 <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
                                     Launch Preparation
@@ -121,7 +129,7 @@ export default function Tasks() {
                                                 <span
                                                     className={`flex size-9 shrink-0 items-center justify-center rounded-lg border transition ${
                                                         active
-                                                            ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-300"
+                                                            ? "border-cyan-500/40 bg-cyan-500/20 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.2)]"
                                                             : "border-white/[0.06] bg-white/[0.03] text-slate-400"
                                                     }`}
                                                 >
@@ -174,6 +182,7 @@ export default function Tasks() {
 
                         {/* Existing Tasks List */}
                         <FadeInView className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-md space-y-4">
+                            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent pointer-events-none" />
                             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                                 <div>
                                     <h3 className="text-sm font-medium text-white">Active Workflows in Progress</h3>

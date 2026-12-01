@@ -183,7 +183,7 @@ const sidebarMenuButtonVariants = cva("peer/menu-button flex w-full items-center
     variants: {
         variant: {
             default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            outline: "bg-background hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            outline: "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
         },
         size: {
             default: "h-8 text-sm",
