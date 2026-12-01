@@ -146,7 +146,7 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <PravaMark />
           <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-mono text-[#cbd5e1]">
-            <span className="size-1.5 rounded-full bg-emerald-400"/>
+            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse"/>
             LIVE OS
           </div>
         </div>
@@ -154,7 +154,7 @@ export default function Home() {
         {/* Center links with dots */}
         <nav className="hidden lg:flex items-center gap-4 text-[13px] font-medium text-white/70">
           <a href="/ca-suite" className="text-purple-400 hover:text-purple-300 transition-colors font-semibold flex items-center gap-1">
-            <span className="size-1.5 rounded-full bg-purple-400"/>
+            <span className="size-1.5 rounded-full bg-purple-400 animate-pulse"/>
             Autonomous CA Suite
           </a>
           <span className="size-1 rounded-full bg-white/30"/>

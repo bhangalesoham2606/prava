@@ -16,9 +16,6 @@
  */
 import { useEffect, useRef } from "react";
 export function CursorTube() {
-    // Ambient particles, motes and shooting stars stay off so the landing content
-    // on "/" is not competing with a busy background.
-    const AMBIENT_PARTICLES = false;
     const canvasRef = useRef(null);
     if (typeof window !== "undefined" && window.location.pathname !== "/") {
         return null;
@@ -56,7 +53,7 @@ export function CursorTube() {
         };
         window.addEventListener("pointermove", onPointerMove, { passive: true });
         // ── Stars for Space (Dark Mode) ───────────────────────────────────────────
-        const NUM_STARS = AMBIENT_PARTICLES ? 220 : 110;
+        const NUM_STARS = 220;
         const stars = Array.from({ length: NUM_STARS }, () => ({
             x: Math.random() * W,
             y: Math.random() * H,
@@ -89,7 +86,7 @@ export function CursorTube() {
             alpha: 0.08 + Math.random() * 0.12,
         }));
         // ── Floating Motes / Stardust ─────────────────────────────────────────────
-        const NUM_MOTES = AMBIENT_PARTICLES ? 35 : 0;
+        const NUM_MOTES = 35;
         const motes = Array.from({ length: NUM_MOTES }, () => ({
             x: Math.random() * W,
             y: Math.random() * H,
@@ -106,7 +103,7 @@ export function CursorTube() {
             y: H * 0.44,
         }));
         // ── Flying Sand Grains & Desert Dust (Light Mode) ─────────────────────────
-        const NUM_SAND = AMBIENT_PARTICLES ? 75 : 0;
+        const NUM_SAND = 75;
         const sandGrains = Array.from({ length: NUM_SAND }, () => ({
             x: Math.random() * W,
             y: H * 0.40 + Math.random() * (H * 0.60),
@@ -118,7 +115,7 @@ export function CursorTube() {
             wobbleSpeed: 2.2 + Math.random() * 4.2,
         }));
         // ── Asteroid Plasma Sparks (Dark Mode) ───────────────────────────────────
-        const NUM_COMET_SPARKS = AMBIENT_PARTICLES ? 45 : 0;
+        const NUM_COMET_SPARKS = 45;
         const cometSparks = Array.from({ length: NUM_COMET_SPARKS }, () => ({
             p: Math.random(),
             offset: (Math.random() - 0.5) * 22,
@@ -310,7 +307,7 @@ export function CursorTube() {
                 ctx.restore();
                 // 6. Distant Secondary Shooting Stars (Subtle Comets in Background)
                 ctx.save();
-                for (const dStar of AMBIENT_PARTICLES ? distantShootingStars : []) {
+                for (const dStar of distantShootingStars) {
                     dStar.timer -= 0.016;
                     if (dStar.timer <= 0) {
                         dStar.progress += dStar.speed * 0.02;

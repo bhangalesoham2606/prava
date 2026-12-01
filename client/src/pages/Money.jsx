@@ -63,7 +63,7 @@ function TdsCalculatorWidget({ currency, locale }) {
   const netPayable = parsedAmount - tdsAmount;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
       <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
       <div className="flex items-center gap-2.5">
         <span className="flex size-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
@@ -85,7 +85,7 @@ function TdsCalculatorWidget({ currency, locale }) {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="e.g. 50000"
-            className="mt-1.5 w-full rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
+            className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -94,7 +94,7 @@ function TdsCalculatorWidget({ currency, locale }) {
           <select
             value={serviceType}
             onChange={(e) => setServiceType(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
+            className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground outline-none focus:ring-2 focus:ring-primary"
           >
             <option value="194J_tech">Software / Cloud / Technical (2% TDS)</option>
             <option value="194J_prof">CA, Lawyer, Consultant (10% TDS)</option>
@@ -222,7 +222,7 @@ export default function Money() {
     <DashboardLayout>
       <div className="relative mx-auto max-w-6xl space-y-7 py-2">
         {/* Header */}
-        <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <span className="prava-tag">Money & Working Capital</span>
             <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
@@ -261,7 +261,7 @@ export default function Money() {
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Money In (Earnings)
               </span>
-              <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
                 <TrendingUp className="size-3.5" />
               </span>
             </div>
@@ -274,7 +274,7 @@ export default function Money() {
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Money Out (Expenses)
               </span>
-              <span className="flex size-8 items-center justify-center rounded-xl bg-red-500/10 text-red-500">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-red-500/10 text-red-500">
                 <TrendingDown className="size-3.5" />
               </span>
             </div>
@@ -288,7 +288,7 @@ export default function Money() {
                 Net Operating Margin
               </span>
               <span
-                className={`flex size-8 items-center justify-center rounded-xl ${
+                className={`flex size-7 items-center justify-center rounded-lg ${
                   netIncome >= 0 ? "bg-emerald-500/10 text-emerald-500" : "bg-red-500/10 text-red-500"
                 }`}
               >
@@ -310,7 +310,7 @@ export default function Money() {
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Available Cash Liquidity
               </span>
-              <span className="flex size-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
                 <Landmark className="size-3.5" />
               </span>
             </div>
@@ -320,12 +320,11 @@ export default function Money() {
         </div>
 
         {/* ── 2. Money Customers Still Owe You (Accounts Receivable) ───────── */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
-          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-sky-400/25 to-transparent" />
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.06] pb-5">
+        <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm backdrop-blur-2xl">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-5">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500">
                   <ArrowDownLeft className="size-4" />
                 </span>
                 <h2 className="text-lg font-bold text-foreground">Money Customers Still Owe You</h2>
@@ -363,7 +362,7 @@ export default function Money() {
                 { label: "61–90 Days Overdue", amount: arAging["61_to_90"], color: "text-red-400", bg: "bg-red-400/10" },
                 { label: "90+ Days Overdue", amount: arAging.over_90, color: "text-red-600", bg: "bg-red-600/15" },
               ].map((bucket, i) => (
-                <div key={i} className={`rounded-2xl border border-white/[0.06] ${bucket.bg} p-3 text-center`}>
+                <div key={i} className={`rounded-2xl border border-border/60 ${bucket.bg} p-3 text-center`}>
                   <p className="text-[10px] font-bold text-muted-foreground">{bucket.label}</p>
                   <p className={`font-mono mt-1 text-sm font-bold ${bucket.color}`}>{fmt(bucket.amount)}</p>
                 </div>
@@ -383,10 +382,10 @@ export default function Money() {
                 arData.customers.map((c, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-[#07090E] p-3.5 transition hover:border-white/[0.14]"
+                    className="flex items-center justify-between rounded-2xl border border-border/60 bg-secondary/30 p-3.5 transition hover:bg-secondary/60"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex size-9 items-center justify-center rounded-xl border border-white/[0.06] bg-[#0B0F19] text-foreground">
+                      <div className="flex size-9 items-center justify-center rounded-xl bg-background text-foreground shadow-sm">
                         <Users className="size-4 text-emerald-500" />
                       </div>
                       <div>
@@ -415,12 +414,11 @@ export default function Money() {
         </div>
 
         {/* ── 3. Bills You Still Need to Pay (Accounts Payable + TDS Flags) ── */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
-          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-sky-400/25 to-transparent" />
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.06] pb-5">
+        <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm backdrop-blur-2xl">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-5">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
                   <ArrowUpRight className="size-4" />
                 </span>
                 <h2 className="text-lg font-bold text-foreground">Bills You Still Need to Pay</h2>
@@ -454,7 +452,7 @@ export default function Money() {
               apData.vendors.map((v, i) => (
                 <div
                   key={i}
-                  className="rounded-2xl border border-white/[0.06] bg-[#07090E] p-4 transition hover:border-white/[0.14]"
+                  className="rounded-2xl border border-border/60 bg-secondary/30 p-4 transition hover:bg-secondary/60"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
@@ -503,7 +501,7 @@ export default function Money() {
         <TdsCalculatorWidget currency={currency} locale={locale} />
 
         {/* ── 5. Technical Double-Entry Accounting (Expandable) ────────────── */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-5">
+        <div className="rounded-3xl border border-border/60 bg-secondary/20 p-5">
           <div
             className="flex cursor-pointer items-center justify-between"
             onClick={() => setShowLedgerDetails(!showLedgerDetails)}
@@ -524,7 +522,7 @@ export default function Money() {
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                className="mt-4 border-t border-white/[0.06] pt-4 overflow-hidden text-xs font-mono text-muted-foreground leading-relaxed"
+                className="mt-4 border-t border-border/60 pt-4 overflow-hidden text-xs font-mono text-muted-foreground leading-relaxed"
               >
                 <p>• General Ledger Accounts active: 1000 Cash, 1200 Accounts Receivable, 2000 Accounts Payable</p>
                 <p>• Sales Journal: Credit Sales Revenue, Debit Accounts Receivable Control</p>
