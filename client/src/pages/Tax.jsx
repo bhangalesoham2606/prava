@@ -91,7 +91,7 @@ export default function Tax() {
     <DashboardLayout>
       <div className="mx-auto max-w-6xl space-y-7 py-2">
         {/* Header */}
-        <div className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Taxes</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -123,7 +123,8 @@ export default function Tax() {
         {/* ── 1. Top Plain-English Tax Summary Cards ──────────────────────── */}
         <div className="grid gap-4 sm:grid-cols-3">
           {/* GST Position Card */}
-          <div className="rounded-3xl border border-amber-500/30 bg-amber-500/[0.04] p-5 backdrop-blur-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-amber-400/35 to-transparent" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase font-bold text-muted-foreground">Estimated GST to Pay</span>
               <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">
@@ -167,7 +168,8 @@ export default function Tax() {
           </div>
 
           {/* Advance Tax Card */}
-          <div className="rounded-3xl border border-sky-500/30 bg-sky-500/[0.04] p-5 backdrop-blur-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-sky-400/35 to-transparent" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase font-bold text-muted-foreground">
                 Advance Income Tax
@@ -196,11 +198,11 @@ export default function Tax() {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm overflow-hidden"
+              className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)] overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500">
+                  <span className="flex size-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-500">
                     <Info className="size-4" />
                   </span>
                   <h3 className="text-sm font-bold text-foreground">How Prava Calculates Your GST</h3>
@@ -215,7 +217,7 @@ export default function Tax() {
 
               {/* Step by step */}
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-border/60 bg-secondary/30 p-4">
+                <div className="rounded-2xl border border-white/[0.06] bg-[#07090E] p-4">
                   <p className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
                     Step 1: GST You Collected
                   </p>
@@ -225,7 +227,7 @@ export default function Tax() {
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-border/60 bg-secondary/30 p-4">
+                <div className="rounded-2xl border border-white/[0.06] bg-[#07090E] p-4">
                   <p className="text-[10px] font-mono font-bold uppercase text-muted-foreground">
                     Step 2: GST You Can Claim Back
                   </p>
@@ -251,7 +253,7 @@ export default function Tax() {
               </div>
 
               {/* Expandable Technical Statutory Details */}
-              <div className="mt-4 pt-3 border-t border-border/60">
+              <div className="mt-4 pt-3                 border-t border-white/[0.06]">
                 <button
                   onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
                   className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
@@ -261,7 +263,7 @@ export default function Tax() {
                 </button>
 
                 {showTechnicalDetails && (
-                  <div className="mt-3 rounded-2xl bg-secondary/40 p-4 font-mono text-xs text-muted-foreground leading-relaxed">
+                  <div className="mt-3 rounded-2xl border border-white/[0.06] bg-[#07090E] p-4 font-mono text-xs text-muted-foreground leading-relaxed">
                     <p>• Output Tax: GSTR-3B Table 3.1(a) Outward Taxable Supplies</p>
                     <p>• Input Tax Credit: GSTR-3B Table 4(A)(5) All Other ITC</p>
                     <p>• Ineligible / Blocked Credits: Filtered per Section 17(5) of CGST Act</p>
@@ -274,11 +276,11 @@ export default function Tax() {
         </AnimatePresence>
 
         {/* ── 3. Live TDS Compliance Status ────────────────────────────────── */}
-        <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm backdrop-blur-2xl">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.06] pb-5">
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex size-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
                   <Receipt className="size-4" />
                 </span>
                 <h2 className="text-lg font-bold text-white">Tax Deducted at Source (TDS) Status</h2>
@@ -305,7 +307,7 @@ export default function Tax() {
               { section: "194I", name: "Commercial Office Rent", rate: "10%", threshold: "₹2,40,000 yearly" },
               { section: "194Q", name: "Goods Purchases > 50L", rate: "0.1%", threshold: "₹50,00,000 yearly" },
             ].map((sec, i) => (
-              <div key={i} className="rounded-2xl border border-border/60 bg-secondary/30 p-4">
+              <div key={i} className="rounded-2xl border border-white/[0.06] bg-[#07090E] p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-bold text-foreground">Section {sec.section}</span>
                   <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary font-mono">
@@ -320,10 +322,10 @@ export default function Tax() {
         </div>
 
         {/* ── 4. Statutory Compliance Calendar ─────────────────────────────── */}
-        <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm backdrop-blur-2xl">
-          <div className="flex items-center justify-between border-b border-border/60 pb-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
             <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-500">
                 <Calendar className="size-4" />
               </span>
               <h3 className="text-base font-bold text-foreground">Upcoming Statutory Filing Deadlines</h3>
@@ -349,7 +351,7 @@ export default function Tax() {
                 desc: "Pay tax deducted from contractors and professionals to income tax department.",
               },
             ].map((event, i) => (
-              <div key={i} className="rounded-2xl border border-border/60 bg-secondary/30 p-4">
+              <div key={i} className="rounded-2xl border border-white/[0.06] bg-[#07090E] p-4">
                 <span className="inline-block rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
                   {event.date}
                 </span>

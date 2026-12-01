@@ -810,7 +810,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                     </SidebarHeader>
 
                     {/* ── NAVIGATION CONTENT ────────────────────────────────────────── */}
-                    <SidebarContent className="relative z-10 gap-3 px-2.5 py-3 overflow-y-auto">
+                    <SidebarContent className="relative z-10 gap-4 px-3 py-4 overflow-y-auto">
                         {user?.role === "ca" ? (
                             // CA Specialist Menu
                             <SidebarMenu>
@@ -845,9 +845,9 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                         ) : (
                             // High-Tech Grouped Menu for Standard/Admin Users
                             navGroups.map((group) => (
-                                <div key={group.category} className="space-y-1">
+                                <div key={group.category} className="space-y-1.5">
                                     {!isCollapsed && (
-                                        <div className="flex items-center justify-between px-3 py-1">
+                                        <div className="flex items-center justify-between px-3 pb-0.5 pt-1">
                                             <span className="text-[11px] font-medium text-slate-500">
                                                 {group.category}
                                             </span>
@@ -1025,7 +1025,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
             {/* ── MAIN CONTENT AREA (Futuristic HUD Top Navbar & Canvas) ── */}
             <SidebarInset className="bg-[#030712] relative z-10 min-h-screen text-white">
                 {/* ── FUTURISTIC HUD TOP BAR ─────────────────────────────────────── */}
-                <div className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#030712]/85 px-4 sm:px-6 backdrop-blur-xl">
+                <div className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#030712]/85 px-4 sm:px-6 lg:px-8 backdrop-blur-xl">
                     <div className="flex min-w-0 items-center gap-3">
                         <SidebarTrigger
                             aria-label="Toggle navigation"
@@ -1044,7 +1044,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                         </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2 xl:gap-2.5">
                         {pendingDocumentCount > 0 && (
                             <button onClick={() => setLocation("/documents")} className="hidden lg:inline text-xs text-amber-400 hover:underline">
                                 {pendingDocumentCount} pending review

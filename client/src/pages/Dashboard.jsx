@@ -484,7 +484,7 @@ function WorkspaceOverview({ business }) {
               variant="outline"
               size="sm"
               onClick={() => setShowScoreDetails(!showScoreDetails)}
-              className="rounded-full border border-white/[0.12] bg-white/[0.04] text-white hover:border-sky-500/40 hover:bg-sky-500/10 text-xs font-medium backdrop-blur-md"
+              className="rounded-full border border-white/[0.12] bg-white/[0.04] text-white hover:border-sky-500/40 hover:bg-sky-500/10 text-xs font-medium"
             >
               {showScoreDetails ? "Hide Breakdown" : "See How Score is Calculated"}
               {showScoreDetails ? <ChevronUp className="ml-1.5 size-3.5 text-sky-400" /> : <ChevronDown className="ml-1.5 size-3.5 text-sky-400" />}
@@ -506,7 +506,7 @@ function WorkspaceOverview({ business }) {
               </h4>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {healthData.components.map((c, i) => (
-                  <div key={i} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 backdrop-blur-md">
+                  <div key={i} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-white">{c.plainLabel || c.name}</span>
                       <span className="font-mono text-xs font-semibold text-sky-400">{c.score}%</span>
@@ -971,7 +971,7 @@ export default function Dashboard() {
             <span>Loading dashboard…</span>
           </div>
         ) : businesses.error ? (
-          <div className="mx-auto mt-20 max-w-lg rounded-3xl border border-red-500/20 bg-red-500/10 p-7 text-center">
+          <div className="mx-auto mt-20 max-w-lg rounded-2xl border border-red-500/20 bg-red-500/10 p-7 text-center">
             <AlertCircle className="mx-auto size-6 text-red-500" />
             <h2 className="mt-4 text-base font-bold text-foreground">Could not load the dashboard</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{businesses.error.message}</p>
