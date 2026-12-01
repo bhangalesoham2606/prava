@@ -402,6 +402,7 @@ export async function extractDocument(params) {
 
   const extractWithGemini = deps.extractWithGemini || extractFinancialDocument;
 
+  let failure;
   try {
     const result = await extractWithGemini({
       bytes,
@@ -415,14 +416,14 @@ export async function extractDocument(params) {
     return { ...result, providerFallback: null };
   } catch (error) {
     const permanent = isPermanentGeminiFailure(error);
-    // Free-tier quota exhaustion is not a configuration problem, but it is also
-    // not something a reviewer can fix: the local provider can read the document
-    // now, so use it. Timeouts and malformed responses stay errors, because
-    // retrying those is genuinely meaningful.
-    const fallbackWorthy = permanent || error?.code === OCR_ERROR_CODES.QUOTA_EXHAUSTED;
+    // Quota, busy (503) and timeout failures reach here after the client's own
+    // retries; the local reader can still read the document. Non-retryable
+    // failures such as a blocked or malformed response stay errors.
+    const fallbackWorthy = permanent || error?.retryable === true || error?.code === OCR_ERROR_CODES.QUOTA_EXHAUSTED;
     if (!fallbackWorthy) throw error;
     if (permanent) recordGeminiFailure(error);
     if (policy === "gemini") throw error;
+    failure = error;
   }
 
   const block = getGeminiBlock();
@@ -432,7 +433,7 @@ export async function extractDocument(params) {
     originalName,
     documentTypeHint,
     business,
-    geminiFailure: block.blocked ? block : { code: OCR_ERROR_CODES.PROVIDER_FAILED, message: "Gemini extraction failed." },
+    geminiFailure: block.blocked ? block : { code: failure.code, message: failure.message },
     deps,
   });
 }

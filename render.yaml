@@ -69,7 +69,7 @@ services:
       - key: VITE_GOOGLE_CLIENT_ID
         sync: false
       - key: OCR_PROVIDER
-        value: paddleocr
+        value: auto
       - key: OCR_SERVICE_URL
         sync: false
       - key: OCR_INTERNAL_TOKEN

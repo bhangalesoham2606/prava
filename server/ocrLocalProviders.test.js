@@ -240,26 +240,25 @@ describe("Provider selection and fallback", () => {
     expect(geminiCalls).toBe(1);
   });
 
-  it("never retries a transient failure silently, and local-only policy skips Gemini entirely", async () => {
+  it("falls back on a transient failure without blocking Gemini, and local-only policy skips it", async () => {
     let transientCalls = 0;
+    const deps = {
+      settings: { apiKey: "AQ.test", model: "gemini-2.5-flash" },
+      extractWithGemini: async () => {
+        transientCalls += 1;
+        throw Object.assign(new Error("Gemini did not respond before the timeout."), {
+          code: OCR_ERROR_CODES.TIMEOUT,
+          retryable: true,
+        });
+      },
+      readLocalDocument: stubReader(),
+    };
+    const fallback = await extractDocument({ bytes: Buffer.from("x"), mimeType: "image/png", deps });
+    expect(fallback.providerFallback.code).toBe(OCR_ERROR_CODES.TIMEOUT);
     await expect(
-      extractDocument({
-        bytes: Buffer.from("x"),
-        mimeType: "image/png",
-        deps: {
-          settings: { apiKey: "AQ.test", model: "gemini-2.5-flash" },
-          extractWithGemini: async () => {
-            transientCalls += 1;
-            throw Object.assign(new Error("Gemini did not respond before the timeout."), {
-              code: OCR_ERROR_CODES.TIMEOUT,
-              retryable: true,
-            });
-          },
-          readLocalDocument: stubReader(),
-        },
-      }),
+      extractDocument({ bytes: Buffer.from("x"), mimeType: "image/png", deps: { ...deps, env: { OCR_PROVIDER: "gemini" } } }),
     ).rejects.toMatchObject({ code: OCR_ERROR_CODES.TIMEOUT });
-    expect(transientCalls).toBe(1);
+    expect(transientCalls).toBe(2);
 
     resetOcrPipelineState();
     let geminiCalls = 0;
