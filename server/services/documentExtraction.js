@@ -794,6 +794,9 @@ function buildFlatResult({ structured, validation, fieldConfidenceBundle, provid
   if (structured.supplier.gstin && isValidGstinFormat(structured.supplier.gstin) && !fieldConfidenceBundle.supplierGstinValid) {
     reviewReasons.push("Supplier GSTIN check digit does not match; confirm the GSTIN against the document.");
   }
+  if (structured.customer.gstin && !fieldConfidenceBundle.customerGstinValid) {
+    reviewReasons.push("Buyer GSTIN format or check digit is invalid; confirm it against the document.");
+  }
   if (invoiceType === "unknown") {
     reviewReasons.push("Document direction (sales vs purchase) needs review before accounting categorisation.");
   }

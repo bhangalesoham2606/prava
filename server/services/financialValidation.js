@@ -372,6 +372,29 @@ export function validateFinancials(extraction = {}, options = {}) {
     });
   }
 
+  // Place of supply decides the tax type; the buyer's state is the fallback.
+  const supplierState = String(extraction.supplier?.gstin || "").slice(0, 2);
+  const supplyState =
+    String(extraction.document?.place_of_supply || "").match(/^\s*(\d{2})\b/)?.[1] ||
+    String(extraction.customer?.gstin || "").slice(0, 2);
+  if (supplierState && supplyState) {
+    const interState = supplierState !== supplyState;
+    if (interState ? cgst > 0 || sgst > 0 : igst > 0) {
+      checks.push({
+        key: "supply_state_tax_type",
+        label: "Tax type against supply state",
+        status: "warn",
+        expectedMinor: null,
+        actualMinor: null,
+        differenceMinor: null,
+        toleranceMinor: null,
+        message: interState
+          ? "The supplier and place of supply are in different states, but CGST/SGST is charged instead of IGST."
+          : "The supplier and place of supply are in the same state, but IGST is charged.",
+      });
+    }
+  }
+
   const taxForTotal = reportedTotalTax !== null ? reportedTotalTax : taxComponentsTotal;
   const expectedGrandTotal = computedTaxable === null
     ? null

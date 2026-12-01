@@ -703,15 +703,18 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
 
   // Step 6: Document Date Detection
   let invoiceDate = "";
-  const dateNearLabel = text.match(/(?:Invoice\s*Date|Bill\s*Date|Credit\s*Note\s*Date|Date\s*of\s*Issue|Dated)[:.\s*]*([0-9]{1,2}[-/\s][A-Za-z0-9]{2,9}[-/\s][0-9]{2,4})/i);
+  // Another document's date, or a payment date, is never this document's date.
+  const dateText = text.replace(/(?:Original|Against|Ref|Due)(?:\s*Invoice)?\s*Date[:.\s*]*[0-9]{1,2}[-/\s][A-Za-z0-9]{2,9}[-/\s][0-9]{2,4}/gi, " ");
+  const dateNearLabel = dateText.match(/(?:Invoice\s*Date|Bill\s*Date|Credit\s*Note\s*Date|Date\s*of\s*Issue|Dated|\bDate\b)[:.\s*]*([0-9]{1,2}[-/\s][A-Za-z0-9]{2,9}[-/\s][0-9]{2,4})/i);
   if (dateNearLabel) {
     invoiceDate = parseDateString(dateNearLabel[1]);
   }
 
   if (!invoiceDate && invoiceNumber) {
-    const invIdx = lines.findIndex(l => l.includes(invoiceNumber));
+    const dateLines = dateText.split("\n").map(l => l.trim()).filter(Boolean);
+    const invIdx = dateLines.findIndex(l => l.includes(invoiceNumber));
     if (invIdx !== -1) {
-      const windowLines = lines.slice(Math.max(0, invIdx - 4), Math.min(lines.length, invIdx + 5));
+      const windowLines = dateLines.slice(Math.max(0, invIdx - 4), invIdx + 5);
       for (const line of windowLines) {
         const d = parseDateString(line);
         if (d) {
@@ -723,7 +726,7 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
   }
 
   if (!invoiceDate) {
-    const allDates = [...text.matchAll(/\b(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}[-/\s][A-Za-z]{3,9}[-/\s]\d{4})\b/g)];
+    const allDates = [...dateText.matchAll(/\b(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}[-/\s][A-Za-z]{3,9}[-/\s]\d{4})\b/g)];
     for (const d of allDates) {
       const parsed = parseDateString(d[0]);
       if (parsed) {
@@ -731,10 +734,6 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
         break;
       }
     }
-  }
-
-  if (!invoiceDate) {
-    invoiceDate = new Date().toISOString().slice(0, 10);
   }
 
   // Step 7: Vendor Name & Buyer Name Detection
@@ -953,37 +952,9 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
     }
   }
 
-  // Inter-state adjustment if CGST/SGST extracted but seller/buyer in different states
-  if (isInterState && cgst && sgst && (!igst || igst === 0)) {
-    igst = cgst + sgst;
-    cgst = 0;
-    sgst = 0;
-  }
-
-  // Fallbacks if one component is missing
-  if (taxableValue && !total) {
-    if (isInterState) {
-      igst = igst || Math.round(taxableValue * 0.18 * 100) / 100;
-      total = Math.round((taxableValue + igst) * 100) / 100;
-    } else {
-      cgst = cgst || Math.round(taxableValue * 0.09 * 100) / 100;
-      sgst = sgst || Math.round(taxableValue * 0.09 * 100) / 100;
-      total = Math.round((taxableValue + cgst + sgst) * 100) / 100;
-    }
-  }
-
-  if (total && !taxableValue && !classification.isBillOfSupply) {
-    taxableValue = Math.round((total / 1.18) * 100) / 100;
-    const tax = Math.round((total - taxableValue) * 100) / 100;
-    if (isInterState) {
-      igst = tax;
-      cgst = 0;
-      sgst = 0;
-    } else {
-      cgst = Math.round((tax / 2) * 100) / 100;
-      sgst = Math.round((tax / 2) * 100) / 100;
-      igst = 0;
-    }
+  // Only add up printed components; a missing tax or taxable value stays missing.
+  if (taxableValue && !total && (cgst || sgst || igst)) {
+    total = Math.round((taxableValue + (cgst || 0) + (sgst || 0) + (igst || 0)) * 100) / 100;
   }
 
   cgst = cgst ?? 0;
@@ -1000,8 +971,6 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
     placeOfSupply = posMatch[1].trim();
   } else if (sellerStateCode && GST_STATE_CODES[sellerStateCode]) {
     placeOfSupply = `${sellerStateCode}-${GST_STATE_CODES[sellerStateCode]}`;
-  } else {
-    placeOfSupply = "27-Maharashtra";
   }
 
   // Step 11: Direction (Sales vs Purchase) relative to current business
@@ -1052,6 +1021,11 @@ export function parseGstInvoiceText(rawText, originalName = "", business = null)
   }
   if (isBlocked17_5) reviewReasons.push("Blocked ITC detected u/s 17(5).");
   if (!total || total === 0) reviewReasons.push("Document total could not be determined.");
+
+  if (!invoiceDate) reviewReasons.push("Document date could not be read.");
+  if (isInterState && (cgst > 0 || sgst > 0)) {
+    reviewReasons.push("Supplier and buyer GSTINs are from different states but CGST/SGST is charged; confirm the place of supply.");
+  }
 
   // Line items cross-check against taxable amount
   let computedItemsTaxableTotal = 0;
