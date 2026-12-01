@@ -21,7 +21,7 @@ const metricLabel = {
 
 function PaymentSafety() {
     return (
-        <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-xs">
+        <section className="mt-8 rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
             <div className="flex items-start gap-3">
                 <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
@@ -153,10 +153,11 @@ export default function Billing() {
         <DashboardLayout>
             <div className="mx-auto max-w-6xl py-2 space-y-6">
                 {/* Banner */}
-                <section className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xs">
+                <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 sm:p-6 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-sky-400/25 to-transparent" />
                     <div className="flex items-start justify-between gap-4">
                         <div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-muted-foreground">
                                 <span className="size-1.5 rounded-full bg-primary" />
                                 Workspace Billing &amp; Subscriptions
                             </span>
@@ -167,25 +168,25 @@ export default function Billing() {
                                 Feature access and usage are verified server-side before Prava consumes document-processing or compliance-workflow resources.
                             </p>
                         </div>
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/50 text-primary">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#07090E] text-primary">
                             <CreditCard className="size-5" />
                         </div>
                     </div>
                 </section>
 
                 {businesses.isLoading ? (
-                    <div className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-6 text-xs text-muted-foreground">
                         Loading workspace…
                     </div>
                 ) : !business ? (
                     <>
-                        <section className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                        <section className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-6 text-xs text-muted-foreground">
                             Create a workspace before selecting a plan or configuring a verified payment method.
                         </section>
                         <PaymentSafety />
                     </>
                 ) : billing.isLoading ? (
-                    <div className="rounded-2xl border border-border bg-card p-6 text-xs text-muted-foreground">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-6 text-xs text-muted-foreground">
                         Loading billing details…
                     </div>
                 ) : data ? (
@@ -198,10 +199,10 @@ export default function Billing() {
                         )}
 
                         {/* Current Entitlement */}
-                        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+                        <section className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                                         Current Entitlement
                                     </span>
                                     <h2 className="mt-2 text-xl font-semibold text-foreground">{data.subscription.planSelected ? data.currentPlan.name : "No plan selected"}</h2>
@@ -211,7 +212,7 @@ export default function Billing() {
                                             : "Choose a plan below to unlock your workspace."}
                                     </p>
                                 </div>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium text-foreground">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#07090E] px-3 py-1.5 text-xs font-medium text-foreground">
                                     <ShieldCheck className="size-3.5 text-primary" />
                                     Server-enforced
                                 </span>
@@ -221,7 +222,7 @@ export default function Billing() {
                                 {Object.entries(metricLabel).map(([metric, label]) => {
                                     const record = data.usage.find((item) => item.metric === metric);
                                     return (
-                                        <div key={metric} className="rounded-xl border border-border bg-muted/40 p-4">
+                                        <div key={metric} className="rounded-xl border border-white/[0.06] bg-[#07090E] p-4">
                                             <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{label}</p>
                                             <p className="mt-1.5 font-mono text-xl font-semibold text-foreground">{record?.quantity ?? 0}</p>
                                             <p className="mt-0.5 text-[10px] text-muted-foreground">Current billing period</p>
@@ -256,10 +257,10 @@ export default function Billing() {
                                         return (
                                     <article
                                         key={plan.id}
-                                        className={`rounded-2xl border p-6 transition-all bg-card shadow-xs ${
+                                        className={`rounded-2xl border p-6 transition-all bg-[#0B101D] shadow-[0_4px_24px_rgba(0,0,0,0.5)] ${
                                             plan.id === data.currentPlan.id
                                                 ? "border-primary ring-1 ring-primary/20"
-                                                : "border-border"
+                                                : "border-white/[0.08]"
                                         }`}
                                     >
                                         <div className="flex items-center justify-between">
@@ -311,7 +312,7 @@ export default function Billing() {
                                         );
                                 })}
                             </div>
-                            <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+                            <section className="rounded-2xl border border-white/[0.08] bg-[#0B101D] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
                                 <div className="flex items-start gap-3">
                                     <Gift className="mt-0.5 size-4 text-primary" />
                                     <div className="flex-1">
@@ -320,7 +321,7 @@ export default function Billing() {
                                         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.2fr_auto]">
                                             <select
                                                 aria-label="Gift plan"
-                                                className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                                                className="h-10 rounded-xl border border-white/[0.08] bg-[#0B0F19] px-3 text-sm text-white"
                                                 value={giftPlanId || data.plans.find((plan) => plan.code !== "free")?.id || ""}
                                                 onChange={(event) => setGiftPlanId(event.target.value)}
                                             >

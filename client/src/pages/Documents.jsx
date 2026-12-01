@@ -338,7 +338,7 @@ export default function Documents() {
                 GST Verified
               </span>
               <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-blue-400 border border-blue-500/25 flex items-center gap-1.5">
-                <span className={`size-1.5 rounded-full ${ocrReady ? "bg-emerald-400 animate-pulse" : ocrStatus ? "bg-rose-400" : "bg-slate-400"}`} />
+                <span className={`size-1.5 rounded-full ${ocrReady ? "bg-emerald-400" : ocrStatus ? "bg-rose-400" : "bg-slate-400"}`} />
                 {ocrStatus?.label || (ocrReady ? "AI Vision Online" : ocrStatus ? "Gemini OCR Unavailable" : "Checking OCR…")}
               </span>
             </div>

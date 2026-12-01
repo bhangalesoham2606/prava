@@ -307,7 +307,7 @@ function ConnectorModal({ isOpen, onClose, connector, onNavigate }) {
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-[#0B0F19]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-2xl"
+        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 shadow-2xl"
       >
         <button
           onClick={onClose}
@@ -662,9 +662,9 @@ function WorkspaceOverview({ business }) {
       variants={staggerContainer(0.06)}
     >
       {/* ── 1. Hero & BrandGenie Horizon Composition ─────────────────────── */}
-      <motion.div variants={fadeUp} className="relative z-10 pt-6 pb-4 text-center">
+      <motion.div variants={fadeUp} className="relative z-10 pt-3 pb-2 text-center">
         {/* Hero Headline (Crisp pure white typography with tight tracking) */}
-        <h1 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-[1.12]">
+        <h1 className="mt-2 text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-[1.12]">
           Autonomous Intelligence for Your Business Finances
         </h1>
 
@@ -675,7 +675,7 @@ function WorkspaceOverview({ business }) {
         </p>
 
         {/* Action Button Pills (White pill with black arrow circle + secondary ghost pills) */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:flex-row">
           <button
             onClick={() => setShowTodayActions(true)}
             className="brandgenie-pill-primary group"
@@ -715,7 +715,7 @@ function WorkspaceOverview({ business }) {
 
         {/* BrandGenie Signature Prompt Composer Box (Describe your product or service) */}
         <motion.div
-          className="mx-auto mt-7 max-w-3xl"
+          className="mx-auto mt-4 max-w-3xl"
           animate={isFocused ? { scale: 1.005 } : { scale: 1 }}
           transition={{ duration: 0.2 }}
         >
@@ -812,7 +812,7 @@ function WorkspaceOverview({ business }) {
         </motion.div>
 
         {/* ── Brand Showcase / Live Ecosystem Grid (Matching 5 Logo Cards from Photo) ── */}
-        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mx-auto mt-5 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {ecosystemConnectors.map((item) => (
             <div
               key={item.name}
@@ -882,7 +882,7 @@ function WorkspaceOverview({ business }) {
               variant="outline"
               size="sm"
               onClick={() => setShowScoreDetails(!showScoreDetails)}
-              className="rounded-full border border-white/[0.12] bg-white/[0.04] text-white hover:border-sky-500/40 hover:bg-sky-500/10 text-xs font-medium backdrop-blur-md"
+              className="rounded-full border border-white/[0.12] bg-white/[0.04] text-white hover:border-sky-500/40 hover:bg-sky-500/10 text-xs font-medium"
             >
               {showScoreDetails ? "Hide Breakdown" : "See How Score is Calculated"}
               {showScoreDetails ? <ChevronUp className="ml-1.5 size-3.5 text-sky-400" /> : <ChevronDown className="ml-1.5 size-3.5 text-sky-400" />}
@@ -904,7 +904,7 @@ function WorkspaceOverview({ business }) {
               </h4>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {healthData.components.map((c, i) => (
-                  <div key={i} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 backdrop-blur-md">
+                  <div key={i} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-white">{c.plainLabel || c.name}</span>
                       <span className="font-mono text-xs font-semibold text-sky-400">{c.score}%</span>
@@ -1385,7 +1385,7 @@ export default function Dashboard() {
             <span>Opening financial command center…</span>
           </div>
         ) : businesses.error ? (
-          <div className="mx-auto mt-20 max-w-lg rounded-3xl border border-red-500/20 bg-red-500/10 p-7 text-center">
+          <div className="mx-auto mt-20 max-w-lg rounded-2xl border border-red-500/20 bg-red-500/10 p-7 text-center">
             <AlertCircle className="mx-auto size-6 text-red-500" />
             <h2 className="mt-4 text-base font-bold text-foreground">Could not initialize command center</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{businesses.error.message}</p>
