@@ -3,6 +3,42 @@ import { countryOptions, profileForCountry } from "@shared/locale";
 import { AnimatePresence, motion, useScroll, useTransform, } from "framer-motion";
 import { ArrowRight, BadgeCheck, Bot, Check, CheckCircle2, ChevronRight, FileCheck2, FileText, FileUp, Globe, Layers, Lock, Receipt, RotateCw, Scale, Send, ShieldCheck, Sparkles, TrendingUp, UserCheck, Wallet, Zap, } from "lucide-react";
 import { useRef, useState } from "react";
+const INK = "#ffffff";
+const avatars = [
+    "linear-gradient(135deg, #f0abfc, #a855f7)",
+    "linear-gradient(135deg, #fdba74, #ea580c)",
+    "linear-gradient(135deg, #93c5fd, #2563eb)",
+    "linear-gradient(135deg, #34d399, #059669)",
+];
+const heroSteps = [
+    {
+        n: "01",
+        label: "Ingest Docs",
+        desc: "Invoices, OCR & Bank Feeds",
+        icon: <path d="M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>,
+    },
+    {
+        n: "02",
+        label: "Auto Bookkeeping",
+        desc: "Ledgers & Double Entry",
+        icon: (<>
+        <rect x="3" y="4" width="14" height="10" rx="2"/>
+        <path d="M7 20h6M10 14v6"/>
+      </>),
+    },
+    {
+        n: "03",
+        label: "Tax Positioning",
+        desc: "GST, VAT & ITC Match",
+        icon: <path d="M17 20v-2a4 4 0 0 0-3-3.87M11 20v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15 4.5a3 3 0 0 1 0 5.8"/>,
+    },
+    {
+        n: "04",
+        label: "CA Verification",
+        desc: "Certified Statutory Audit",
+        icon: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>,
+    },
+];
 const interactivePrompts = [
     {
         query: "How much did we spend on software & cloud this month?",
@@ -109,16 +145,25 @@ export default function Home() {
         {/* Brand Logo */}
         <div className="flex items-center gap-3">
           <PravaMark />
+          <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-mono text-[#cbd5e1]">
+            <span className="size-1.5 rounded-full bg-emerald-400"/>
+            LIVE OS
+          </div>
         </div>
 
         {/* Center links with dots */}
         <nav className="hidden lg:flex items-center gap-4 text-[13px] font-medium text-white/70">
           <a href="/ca-suite" className="text-purple-400 hover:text-purple-300 transition-colors font-semibold flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-purple-400"/>
             Autonomous CA Suite
           </a>
+          <span className="size-1 rounded-full bg-white/30"/>
           <a href="#pipeline" className="hover:text-white transition-colors">How It Connects</a>
+          <span className="size-1 rounded-full bg-white/30"/>
           <a href="#pulse" className="hover:text-white transition-colors">Financial Pulse</a>
+          <span className="size-1 rounded-full bg-white/30"/>
           <a href="#tax-engine" className="hover:text-white transition-colors">GST & Tax Engine</a>
+          <span className="size-1 rounded-full bg-white/30"/>
           <a href="/ca/login" className="hover:text-white transition-colors">CA Portal</a>
         </nav>
 
@@ -154,6 +199,15 @@ export default function Home() {
 
         <motion.div style={{ opacity: heroOpacity, scale: heroScale, y: heroY }} className="relative z-10 container max-w-7xl mx-auto px-6 sm:px-10 pt-10 sm:pt-14">
           <div className="max-w-2xl">
+            {/* Social Proof Avatar Badge */}
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1, ease: "easeOut" }} className="inline-flex items-center gap-2.5 mb-5 rounded-full bg-white/[0.08] border border-white/15 px-3 py-1 backdrop-blur-md shadow-xl">
+              <div className="flex -space-x-2">
+                {avatars.map((bg, i) => (<span key={i} style={{ background: bg }} className="size-5 rounded-full border border-black/40 shadow-sm"/>))}
+              </div>
+              <span className="text-xs text-white/90 font-medium tracking-wide">
+                trusted by many businesses
+              </span>
+            </motion.div>
 
             {/* Playfair Display Headline with Italic Phrase */}
             <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.85, delay: 0.22, ease: "easeOut" }} className="font-['Playfair_Display',Georgia,serif] text-5xl sm:text-6xl md:text-7xl font-normal leading-[1.04] tracking-[-0.02em] text-white drop-shadow-[0_2px_30px_rgba(0,0,0,0.7)]">
@@ -189,6 +243,31 @@ export default function Home() {
           </div>
         </motion.div>
 
+        {/* Bottom Steps Row (Frosted Glass Cards) */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.7, ease: "easeOut" }} className="relative z-10 container max-w-7xl mx-auto px-6 sm:px-10 mt-12 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-4xl">
+            {heroSteps.map((step) => (<div key={step.n} className="group">
+                <div className="h-24 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 backdrop-blur-xl p-3.5 flex flex-col justify-between transition-all shadow-lg">
+                  <div className="flex items-center justify-between">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      {step.icon}
+                    </svg>
+                    <span className="text-[11px] font-mono font-semibold text-white/60">
+                      {step.n}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-semibold text-white tracking-tight">{step.label}</h3>
+                    <p className="text-[10px] text-white/60 truncate">{step.desc}</p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center gap-2 pl-1">
+                  <div className="w-5 h-[2px] rounded-full bg-white/40 group-hover:bg-white transition-colors"/>
+                  <span className="text-[10px] font-mono font-medium text-white/60">{step.n}</span>
+                </div>
+              </div>))}
+          </div>
+        </motion.div>
       </section>
 
       {/* ========================================================================= */}
@@ -198,6 +277,10 @@ export default function Home() {
         <div className="container max-w-7xl mx-auto px-6 sm:px-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-14 border-b border-white/[0.08]">
             <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-widest text-white/80">
+                <Sparkles className="size-3 text-white"/>
+                Automated Architecture
+              </div>
               <h2 className="font-['Playfair_Display',Georgia,serif] text-4xl sm:text-5xl font-normal text-white mt-4">
                 Five unified stages. <em className="italic">Zero chaos.</em>
               </h2>
@@ -214,10 +297,17 @@ export default function Home() {
                     <span className="font-mono text-xs font-bold text-white/50 group-hover:text-white transition-colors">
                       {stage.step}
                     </span>
+                    <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-full bg-white/[0.06] text-white/70 border border-white/10">
+                      {stage.tag}
+                    </span>
                   </div>
                   <stage.icon className="size-6 text-white mb-3"/>
                   <h3 className="text-sm font-semibold text-white mb-2">{stage.title}</h3>
                   <p className="text-xs text-white/60 leading-relaxed">{stage.description}</p>
+                </div>
+                <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-white/70 font-mono">
+                  <span>{stage.badge}</span>
+                  <CheckCircle2 className="size-3.5 text-emerald-400"/>
                 </div>
               </motion.div>))}
           </div>
@@ -233,6 +323,10 @@ export default function Home() {
 
         <div className="container max-w-7xl mx-auto px-6 sm:px-10 relative z-10">
           <div className="text-center max-w-2xl mx-auto mb-16">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-widest text-white/80">
+              <TrendingUp className="size-3 text-emerald-400"/>
+              Real-Time Intelligence
+            </div>
             <h2 className="font-['Playfair_Display',Georgia,serif] text-4xl sm:text-5xl font-normal text-white mt-4">
               Your financial pulse. <em className="italic">Crystal clear.</em>
             </h2>
@@ -494,6 +588,10 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Left Narrative */}
             <div className="lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-widest text-white/80">
+                <Bot className="size-3 text-white"/>
+                Financial AI Co-Pilot
+              </div>
               <h2 className="font-['Playfair_Display',Georgia,serif] text-4xl sm:text-5xl font-normal text-white mt-4 leading-tight">
                 Ask anything. <br />
                 <em className="italic">Get ledger-proven answers.</em>
@@ -588,6 +686,10 @@ export default function Home() {
       <section id="ca-hub" className="relative py-24 sm:py-32 border-t border-white/[0.08] bg-[#070a0e]">
         <div className="container max-w-7xl mx-auto px-6 sm:px-10">
           <div className="text-center max-w-2xl mx-auto mb-16">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-widest text-white/80">
+              <Scale className="size-3 text-purple-400"/>
+              Human-in-the-Loop Verification
+            </div>
             <h2 className="font-['Playfair_Display',Georgia,serif] text-4xl sm:text-5xl font-normal text-white mt-4">
               Certified CA review. <em className="italic">Built in.</em>
             </h2>

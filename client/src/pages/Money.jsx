@@ -224,6 +224,7 @@ export default function Money() {
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
+            <span className="prava-tag">Money & Working Capital</span>
             <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
               Money In, Money Out & <em className="italic font-normal">Who You Owe</em>
             </h1>

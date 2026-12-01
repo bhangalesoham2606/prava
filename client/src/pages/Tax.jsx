@@ -93,6 +93,7 @@ export default function Tax() {
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
+            <span className="prava-tag">Taxes & Statutory Obligations</span>
             <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
               Taxes, GST & <em className="italic font-normal">What You Need to Pay</em>
             </h1>

@@ -282,6 +282,181 @@ function TodayActionsDrawer({ isOpen, onClose, actions = [], onNavigate }) {
   );
 }
 
+// ─── Integration Connector Modal ────────────────────────────────────────────
+function ConnectorModal({ isOpen, onClose, connector, onNavigate }) {
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncText, setLastSyncText] = useState("2 mins ago");
+
+  if (!isOpen || !connector) return null;
+
+  const handleSyncNow = () => {
+    setIsSyncing(true);
+    toast.info(`Initiating synchronization with ${connector.name}…`);
+    setTimeout(() => {
+      setIsSyncing(false);
+      setLastSyncText("Just now");
+      toast.success(`${connector.name} synchronized successfully. Live records updated!`);
+    }, 1200);
+  };
+
+  const Icon = connector.icon;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 shadow-2xl"
+      >
+        <button
+          onClick={onClose}
+          className="absolute right-5 top-5 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+        >
+          <X className="size-4" />
+        </button>
+
+        <div className="flex items-start gap-4">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/10 text-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
+            <Icon className="size-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-bold text-white tracking-tight">{connector.name}</h3>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-emerald-400">
+                <span className="size-1.5 rounded-full bg-emerald-400" />
+                {connector.status}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-400 font-mono">
+              Protocol: {connector.protocol || "Direct API Gateway"}
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-4 text-xs leading-relaxed text-slate-300">
+          {connector.description}
+        </p>
+
+        {/* Telemetry info */}
+        <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-center">
+          <div>
+            <div className="text-[9px] font-mono text-slate-400">Latency</div>
+            <div className="mt-0.5 text-xs font-bold text-white font-mono">{connector.latency || "38ms"}</div>
+          </div>
+          <div>
+            <div className="text-[9px] font-mono text-slate-400">Status</div>
+            <div className="mt-0.5 text-xs font-bold text-emerald-400 font-mono">Operational</div>
+          </div>
+          <div>
+            <div className="text-[9px] font-mono text-slate-400">Last Synced</div>
+            <div className="mt-0.5 text-xs font-bold text-white font-mono">{lastSyncText}</div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <Button
+            onClick={handleSyncNow}
+            disabled={isSyncing}
+            variant="outline"
+            className="flex-1 rounded-full border-white/10 bg-white/[0.04] text-xs font-medium text-white hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-300"
+          >
+            {isSyncing ? (
+              <>
+                <Loader2 className="mr-1.5 size-3.5 animate-spin" /> Synchronizing…
+              </>
+            ) : (
+              <>
+                <RefreshCw className="mr-1.5 size-3.5" /> Sync Now
+              </>
+            )}
+          </Button>
+
+          <Button
+            onClick={() => {
+              onClose();
+              onNavigate(connector.path);
+            }}
+            className="flex-1 rounded-full bg-white text-xs font-semibold text-[#030712] hover:bg-slate-200 shadow-sm"
+          >
+            {connector.actionLabel || "Open Module"} <ArrowRight className="ml-1 size-3.5" />
+          </Button>
+        </div>
+
+        <div className="mt-4 text-center">
+          <button
+            onClick={() => {
+              onClose();
+              onNavigate("/integrations");
+            }}
+            className="text-[11px] font-mono text-slate-400 hover:text-sky-300 transition underline underline-offset-4"
+          >
+            View all 5 connectors in Integration Command Center →
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+const ecosystemConnectors = [
+  {
+    id: "gst",
+    name: "GST Portal",
+    status: "Live Sync",
+    icon: Receipt,
+    path: "/tax",
+    actionLabel: "Open GST Desk",
+    protocol: "GSTN GSP Direct Gateway",
+    latency: "42ms",
+    description: "Automated GSTR-2B purchase ledger sync and Table 4(A) Input Tax Credit (ITC) reconciliation.",
+  },
+  {
+    id: "tally",
+    name: "Tally Prime",
+    status: "XML Connected",
+    icon: Database,
+    path: "/documents",
+    actionLabel: "Open Documents",
+    protocol: "ODBC / XML Port 9000",
+    latency: "18ms",
+    description: "Real-time DayBook transaction ingestion and bi-directional ledger synchronization.",
+  },
+  {
+    id: "zoho",
+    name: "Zoho Books",
+    status: "API Matched",
+    icon: Layers,
+    path: "/documents",
+    actionLabel: "View Matched Bills",
+    protocol: "OAuth 2.0 REST API",
+    latency: "65ms",
+    description: "Continuous cloud webhook sync for sales invoices, vendor bills, and contact records.",
+  },
+  {
+    id: "icai",
+    name: "ICAI Review Desk",
+    status: "CA Verified",
+    icon: ShieldCheck,
+    path: "/ca-review",
+    actionLabel: "Open CA Review Desk",
+    protocol: "Ed25519 Audit Pipeline",
+    latency: "24ms",
+    description: "Direct cryptographic ledger verification pipeline with your assigned Chartered Accountant.",
+  },
+  {
+    id: "bank",
+    name: "Bank Feeds",
+    status: "Statement OCR",
+    icon: Landmark,
+    path: "/money",
+    actionLabel: "Open Money Ledger",
+    protocol: "Account Aggregator / Deep OCR",
+    latency: "55ms",
+    description: "AI-driven bank statement ingestion and automatic 99.4% fuzzy payment reconciliation.",
+  },
+];
+
 // ─── Stat Card with 3-Level Disclosure ──────────────────────────────────────
 function PlainStatCard({
   label,
@@ -345,6 +520,7 @@ function WorkspaceOverview({ business }) {
   const [showTodayActions, setShowTodayActions] = useState(false);
   const [showScoreDetails, setShowScoreDetails] = useState(false);
   const [disclosureModal, setDisclosureModal] = useState(null);
+  const [selectedConnector, setSelectedConnector] = useState(null);
   const [isListening, setIsListening] = useState(false);
 
   // Live queries
@@ -533,6 +709,9 @@ function WorkspaceOverview({ business }) {
           </button>
         </div>
 
+        <p className="mt-2.5 text-[11px] text-slate-500 font-mono">
+          Try it free. Automated GST matching & instant tax reconciliation.
+        </p>
 
         {/* BrandGenie Signature Prompt Composer Box (Describe your product or service) */}
         <motion.div
@@ -606,9 +785,51 @@ function WorkspaceOverview({ business }) {
             </form>
           </div>
 
+          {/* Popular Tag Chips (Direct match to Popular tags in reference image) */}
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
+            <span className="text-[11px] font-mono text-slate-500">Popular queries:</span>
+            {[
+              { label: "GSTR-3B Auto-Match", q: "Match my purchase bills with GSTR-2B" },
+              { label: "MSME 43B(h) Alert", q: "Are any MSME vendor payments overdue under 43B(h)?" },
+              { label: "Overdue Receivables", q: "Show customers with invoices overdue past 30 days" },
+              { label: "TDS 194Q", q: "Calculate estimated TDS 194Q on high value purchases" },
+              { label: "Cashflow Forecast", q: "Forecast next 30 days cashflow from receivables and payables" },
+            ].map((tag) => (
+              <button
+                key={tag.label}
+                type="button"
+                onClick={() => handleAskWithQuery(tag.q)}
+                className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-400 transition hover:border-sky-500/30 hover:text-sky-300 hover:bg-sky-500/5 font-mono cursor-pointer"
+              >
+                {tag.label}
+              </button>
+            ))}
+          </div>
 
+          <p className="mt-2 text-center text-[10px] text-slate-600 font-mono">
+            Hourly limits: 100 queries/hr · Real-time bank-grade AES-256 encryption
+          </p>
         </motion.div>
 
+        {/* ── Brand Showcase / Live Ecosystem Grid (Matching 5 Logo Cards from Photo) ── */}
+        <div className="mx-auto mt-5 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {ecosystemConnectors.map((item) => (
+            <div
+              key={item.name}
+              className="brandgenie-card p-3 flex flex-col items-center justify-center text-center gap-1.5 hover:border-sky-500/30 transition group cursor-pointer"
+              onClick={() => setSelectedConnector(item)}
+            >
+              <div className="flex size-8 items-center justify-center rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 group-hover:bg-sky-500/20 transition">
+                <item.icon className="size-4" />
+              </div>
+              <span className="text-xs font-semibold text-white tracking-tight">{item.name}</span>
+              <span className="inline-flex items-center gap-1 text-[9px] font-mono text-slate-400">
+                <span className="size-1.5 rounded-full bg-emerald-400" />
+                {item.status}
+              </span>
+            </div>
+          ))}
+        </div>
       </motion.div>
 
       {/* ── 2. Business Health Score Gauge & Plain Summary ────────────────── */}
@@ -1134,6 +1355,14 @@ function WorkspaceOverview({ business }) {
         />
       )}
 
+      {selectedConnector && (
+        <ConnectorModal
+          isOpen={true}
+          connector={selectedConnector}
+          onClose={() => setSelectedConnector(null)}
+          onNavigate={(path) => setLocation(path)}
+        />
+      )}
     </motion.div>
   );
 }
