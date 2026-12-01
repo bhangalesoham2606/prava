@@ -84,10 +84,6 @@ export default function Tasks() {
                 <AnimatedSection className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-xl">
                     <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent pointer-events-none" />
                     <div className="flex items-center gap-2">
-                        <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                            <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                            ACCOUNTABLE WORKFLOW ENGINE
-                        </span>
                     </div>
                     <h1 className="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-white">
                         Transform Finance Requests into <span className="text-slate-400">Guided Workflows</span>

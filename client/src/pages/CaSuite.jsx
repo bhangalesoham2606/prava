@@ -460,13 +460,7 @@ export default function CaSuite() {
               <h1 className="font-['Playfair_Display',Georgia,serif] text-xl font-bold tracking-tight text-foreground">
                 Autonomous CA Replacement Suite
               </h1>
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-emerald-500 border border-emerald-500/20">
-                Statutory OS Active
-              </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Production-grade Indian tax automation: GSTR-3B/1 JSON, Section 17(5) Invoice Vetting, MCA Schedule III Financials, Form 3CD, and RAG Legal Co-Pilot.
-            </p>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -478,19 +472,13 @@ export default function CaSuite() {
                 {activeBiz?.gstin ? `GSTIN: ${activeBiz.gstin}` : (activeBiz?.taxSystem || "GST & Statutory Audit Active")}
               </span>
             </div>
-            <Button size="sm" onClick={() => {
-            setActiveTab("ca-copilot");
-            handleAskCopilot("Can I claim ITC on MacBooks and software subscriptions?");
-        }} className="text-xs h-8 bg-blue-600 hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.25)] text-white font-semibold gap-1.5 shadow-sm">
-              <Bot className="size-3.5"/>
-              Ask AI CA Co-Pilot
-            </Button>
           </div>
         </div>
 
         {/* ========================================================= */}
         {/* 4 HIGH-IMPACT EXECUTIVE STATS CARDS                       */}
         {/* ========================================================= */}
+        {activeTab === "overview" && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Card onClick={() => setActiveTab("gstn-filing")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition p-4 shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
@@ -548,15 +536,13 @@ export default function CaSuite() {
             </div>
           </Card>
         </div>
+        )}
 
         {/* ========================================================= */}
         {/* AUTONOMOUS CA SUITE DEDICATED SIDEBAR + WORKSPACE         */}
         {/* ========================================================= */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="grid gap-6 lg:grid-cols-[240px_1fr] items-start">
           <aside className="rounded-2xl border border-border bg-card p-3 shadow-xs lg:sticky lg:top-6">
-            <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Autonomous CA
-            </p>
             <TabsList className="flex flex-col items-stretch gap-1 bg-transparent p-0 h-auto w-full">
               <span className="px-2.5 pt-2 pb-1 text-[10px] font-medium text-muted-foreground/80">Overview &amp; AI</span>
               <TabsTrigger value="overview" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
@@ -636,75 +622,6 @@ export default function CaSuite() {
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Left 2 Cols: Capabilities & Quick Actions */}
               <div className="lg:col-span-2 space-y-6">
-                <Card className="border-border bg-card/95 shadow-md">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base font-bold flex items-center gap-2">
-                      <Scale className="size-5 text-blue-400"/>
-                      How Prava Replaces Your Chartered Accountant Retainer
-                    </CardTitle>
-                    <CardDescription className="text-xs leading-relaxed">
-                      Indian businesses traditionally spend ₹20,000 to ₹1,50,000/month on CA retainers for routine compliance. Prava executes every statutory duty with algorithmic precision and legal citations:
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3.5">
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div onClick={() => setActiveTab("gstn-filing")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <FileCode className="size-4 text-emerald-500"/>
-                          <span>1. GSTR-3B & 1 Filing Return</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Auto-computes Table 3.1 outward liability, reverses 17(5) blocked ITC, and outputs official GSTN Portal JSON.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("invoice-auditor")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Search className="size-4 text-blue-400"/>
-                          <span>2. AI Vendor Invoice Auditor</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Vets bills for Section 17(5) blocked ITC (food/vehicles), Section 43B(h) MSME due dates, and TDS 194J/C.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("schedule-3")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Building2 className="size-4 text-sky-500"/>
-                          <span>3. Schedule III Financials</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Generates corporate Balance Sheet, Profit & Loss statement, and 11 mandatory analytical ratios for ROC AOC-4.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("ca-copilot")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Bot className="size-4 text-amber-500"/>
-                          <span>4. RAG-Powered AI CA Desk</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Ask any question on capital goods ITC, cash payment limits, founder salary, or notice defenses with instant citations.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 flex flex-wrap gap-2">
-                      <Button size="sm" onClick={() => setActiveTab("gstn-filing")} className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                        <Download className="mr-1.5 size-3.5"/>
-                        Download GSTR-3B JSON
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setActiveTab("invoice-auditor")} className="text-xs font-semibold">
-                        <Search className="mr-1.5 size-3.5"/>
-                        Audit Vendor Invoices
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setActiveTab("schedule-3")} className="text-xs font-semibold">
-                        <Building2 className="mr-1.5 size-3.5"/>
-                        View Balance Sheet
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
 
                 {/* Audit Health Summary */}
                 <Card className="border-border bg-card/95 shadow-md">
@@ -899,14 +816,6 @@ export default function CaSuite() {
                     <p className="text-[10px] text-muted-foreground">Payable via Electronic Cash Ledger before 20th</p>
                   </div>
 
-                  <Button onClick={() => {
-            if (gstnData?.jsonString && gstnData?.filename) {
-                downloadJsonFile(gstnData.filename, gstnData.jsonString);
-            }
-        }} className="w-full text-xs h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5 shadow-md">
-                    <Download className="size-4"/>
-                    Download Official GSTN Schema JSON
-                  </Button>
                 </CardContent>
               </Card>
 

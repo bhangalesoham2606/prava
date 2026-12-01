@@ -628,10 +628,6 @@ export default function Login() {
         <div className="grid w-full gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           {/* Left Column: Context & Overview */}
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
-              <span className="size-2 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)]" />
-              <span>Production-Grade Authentication & Vault</span>
-            </div>
 
             <h1 className="text-4xl sm:text-5xl font-bold leading-[1.15] tracking-tight text-white">
               Autonomous Tax, Ledgers & <span className="text-blue-400">Audit Compliance</span>.

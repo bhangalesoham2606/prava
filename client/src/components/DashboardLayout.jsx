@@ -787,15 +787,6 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                     {/* ── SIDEBAR HUD HEADER ────────────────────────────────────────── */}
                     <SidebarHeader className="relative h-14 justify-center border-b border-white/[0.08] px-3 z-10 bg-[#070A12]">
                         <div className="flex items-center gap-3 w-full">
-                            <motion.button
-                                onClick={toggleSidebar}
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                                className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0B0F19] text-slate-400 hover:text-white hover:border-cyan-500/40 transition shadow-xs"
-                                aria-label="Toggle navigation"
-                            >
-                                <PanelLeft className="size-4" />
-                            </motion.button>
 
                             {!isCollapsed && (
                                 <motion.div
@@ -996,9 +987,6 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                                 <p className="text-xs font-medium text-white truncate leading-tight">
                                                     {user?.name || "Business Owner"}
                                                 </p>
-                                                <span className="rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.2 text-[8px] font-mono font-medium">
-                                                    PRO
-                                                </span>
                                             </div>
                                             <p className="text-[10px] text-slate-400 font-normal truncate mt-0.5 font-mono">
                                                 {user?.email || "verified"}
@@ -1067,10 +1055,6 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                             className="size-8 rounded-xl border border-white/[0.08] bg-[#0B0F19] text-slate-400 hover:border-slate-700 hover:text-white shadow-xs focus-visible:ring-2 focus-visible:ring-blue-500"
                         />
                         <div className="flex items-center gap-1.5">
-                            <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-                                Workspace
-                            </span>
-                            <span className="text-xs text-slate-600 hidden sm:inline">/</span>
                             {activeMenuItem ? (
                                 <span className="text-xs font-semibold text-white tracking-tight">
                                     {activeMenuItem.label}
@@ -1103,17 +1087,6 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                                     : "No Ledger Entries"}
                             </span>
                         </div>
-
-                        {/* Admin Link if authorized */}
-                        {user?.role === "admin" && (
-                            <button
-                                onClick={() => setLocation("/admin")}
-                                className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/20 hover:text-white transition"
-                            >
-                                <ShieldCheck className="size-3.5 text-blue-400" />
-                                <span>Platform Admin</span>
-                            </button>
-                        )}
 
                         {/* Fast Action: Upload Doc */}
                         <button

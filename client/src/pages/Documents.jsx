@@ -334,9 +334,6 @@ export default function Documents() {
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                 Document & Invoice Intelligence Vault
               </h1>
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-emerald-400 border border-emerald-500/20">
-                GST Verified
-              </span>
               <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-blue-400 border border-blue-500/25 flex items-center gap-1.5">
                 <span className={`size-1.5 rounded-full ${ocrReady ? "bg-emerald-400" : ocrStatus ? "bg-rose-400" : "bg-slate-400"}`} />
                 {ocrStatus?.label || (ocrReady ? "AI Vision Online" : ocrStatus ? "Gemini OCR Unavailable" : "Checking OCR…")}
