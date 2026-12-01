@@ -9,6 +9,31 @@ import { api } from "@/lib/api";
 import { ArrowRight, Bot, Building2, Calculator, Calendar, Check, Coins, Copy, Download, FileCheck, FileCode, FileSpreadsheet, FileText, GraduationCap, Layers, Scale, Search, ShieldAlert, ShieldCheck, Sparkles, Wallet, } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
+const caSections = [
+    { label: "Overview & AI", items: [
+        { value: "overview", label: "Overview", icon: Layers },
+        { value: "ca-copilot", label: "AI CA Co-Pilot", icon: Bot },
+    ] },
+    { label: "GST & Direct Tax", items: [
+        { value: "gstn-filing", label: "GSTN JSON", icon: FileCode },
+        { value: "gstr-2b", label: "GSTR-2B ITC", icon: FileCheck },
+        { value: "advance-tax", label: "Advance Tax", icon: Calculator },
+        { value: "tds-hub", label: "TDS Hub", icon: Coins },
+        { value: "founder-tax", label: "Founder Tax", icon: Wallet },
+    ] },
+    { label: "Audit & Ledgers", items: [
+        { value: "invoice-auditor", label: "Invoice Auditor", icon: Search },
+        { value: "msme-43bh", label: "MSME 43B(h)", icon: ShieldAlert },
+        { value: "books-cleanup", label: "Books Cleanup", icon: Sparkles },
+        { value: "audit-prep", label: "Audit Prep", icon: FileCheck },
+    ] },
+    { label: "Statutory & Defense", items: [
+        { value: "schedule-3", label: "Schedule III", icon: Building2 },
+        { value: "tax-audit", label: "Tax Audit 3CD", icon: FileSpreadsheet },
+        { value: "roc-compliance", label: "ROC & MCA", icon: Building2 },
+        { value: "notice-defense", label: "Notice Defense", icon: Scale },
+    ] },
+];
 export default function CaSuite() {
     const formatInr = (val) => val != null && !isNaN(Number(val)) ? Number(val).toLocaleString("en-IN") : "0";
     // Active tab state
@@ -446,266 +471,114 @@ export default function CaSuite() {
     const taxableFounderSalary = Math.max(0, founderRemuneration - npsTaxFreeAmount - 75000);
     const netFounderPersonalTax = founderRemuneration > 0 ? Math.round(taxableFounderSalary * 0.18) : 0;
     const netTaxOptimizationBenefit = founderRemuneration > 0 ? Math.max(0, corporateTaxSaved - netFounderPersonalTax) : 0;
+    const activeSection = caSections.find((section) => section.items.some((item) => item.value === activeTab)) ?? caSections[0];
     return (<DashboardLayout>
-      <div className="space-y-6 relative z-10 max-w-[1400px] mx-auto pb-20">
+      <div className="space-y-8 relative z-10 max-w-6xl mx-auto pb-20">
         {/* ========================================================= */}
-        {/* COMPACT EXECUTIVE HEADER                                  */}
+        {/* PAGE HEADER                                               */}
         {/* ========================================================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-border bg-card/95 p-4 sm:p-5 shadow-lg backdrop-blur-md">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="flex size-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
-                <Scale className="size-4.5"/>
-              </div>
-              <h1 className="font-['Playfair_Display',Georgia,serif] text-xl font-bold tracking-tight text-foreground">
-                Autonomous CA Replacement Suite
-              </h1>
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-emerald-500 border border-emerald-500/20">
-                Statutory OS Active
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Production-grade Indian tax automation: GSTR-3B/1 JSON, Section 17(5) Invoice Vetting, MCA Schedule III Financials, Form 3CD, and RAG Legal Co-Pilot.
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-2">
+          <div className="space-y-2">
+            <h1 className="font-['Playfair_Display',Georgia,serif] text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Autonomous CA Replacement Suite
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              <span className="text-foreground font-medium">{activeBiz?.name || "Your Enterprise Workspace"}</span>
+              {" · "}
+              {activeBiz?.gstin ? `GSTIN: ${activeBiz.gstin}` : (activeBiz?.taxSystem || "GST & Statutory Audit Active")}
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="text-right hidden sm:block">
-              <p className="text-xs font-bold text-foreground truncate max-w-[240px]">
-                {activeBiz?.name || "Your Enterprise Workspace"}
-              </p>
-              <span className="text-[10px] font-mono text-emerald-500 font-semibold">
-                {activeBiz?.gstin ? `GSTIN: ${activeBiz.gstin}` : (activeBiz?.taxSystem || "GST & Statutory Audit Active")}
-              </span>
-            </div>
-            <Button size="sm" onClick={() => {
+          <Button onClick={() => {
             setActiveTab("ca-copilot");
             handleAskCopilot("Can I claim ITC on MacBooks and software subscriptions?");
-        }} className="text-xs h-8 bg-blue-600 hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.25)] text-white font-semibold gap-1.5 shadow-sm">
-              <Bot className="size-3.5"/>
-              Ask AI CA Co-Pilot
-            </Button>
-          </div>
+        }} className="self-start sm:self-auto h-10 rounded-full px-5 text-sm bg-blue-600 hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.25)] text-white font-semibold gap-2">
+            <Bot className="size-4"/>
+            Ask AI CA Co-Pilot
+          </Button>
         </div>
 
-        {/* ========================================================= */}
-        {/* 4 HIGH-IMPACT EXECUTIVE STATS CARDS                       */}
-        {/* ========================================================= */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Card onClick={() => setActiveTab("gstn-filing")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition p-4 shadow-sm">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-6">
+          <div className="space-y-3">
+            <div className="flex gap-6 overflow-x-auto border-b border-white/[0.08]">
+              {caSections.map((section) => (<button key={section.label} type="button" aria-pressed={section === activeSection} onClick={() => setActiveTab(section.items[0].value)} className={`-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${section === activeSection ? "border-sky-400 text-white" : "border-transparent text-slate-400 hover:text-white"}`}>
+                  {section.label}
+                </button>))}
+            </div>
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 rounded-none border-0 bg-transparent p-0">
+              {activeSection.items.map((item) => (<TabsTrigger key={item.value} value={item.value} className="h-9 gap-2 border border-white/[0.08] px-4">
+                  <item.icon className="size-3.5"/>
+                  {item.label}
+                </TabsTrigger>))}
+            </TabsList>
+          </div>
+
+          <div className="min-w-0">
+
+          {/* ========================================================= */}
+          {/* TAB 0: EXECUTIVE OVERVIEW                                 */}
+          {/* ========================================================= */}
+          <TabsContent value="overview" className="space-y-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card onClick={() => setActiveTab("gstn-filing")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition gap-3 p-5 shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Q2 Net GST Payable</span>
               <FileCheck className="size-4 text-emerald-500"/>
             </div>
-            <div className="text-lg sm:text-xl font-bold font-mono text-foreground">
+            <div className="text-2xl font-bold font-mono text-foreground">
               ₹{formatInr(gstnData?.netCashPayable?.totalCashPayable ?? 0)}
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>After ₹{formatInr(gstnData?.itcDetails?.netItcAvailable?.total ?? 0)} Matched ITC</span>
               <span className="text-blue-400 font-bold hover:underline">Get JSON →</span>
             </div>
           </Card>
 
-          <Card onClick={() => setActiveTab("msme-43bh")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition p-4 shadow-sm">
+          <Card onClick={() => setActiveTab("msme-43bh")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition gap-3 p-5 shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">MSME 43B(h) Payables</span>
               <ShieldAlert className="size-4 text-rose-500"/>
             </div>
-            <div className="text-lg sm:text-xl font-bold font-mono text-rose-500">
+            <div className="text-2xl font-bold font-mono text-rose-500">
               ₹{formatInr(msmeData?.totalDisallowanceAmount ?? 0)}
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>{msmeData?.overdueInvoicesCount ?? 0} Invoices Overdue</span>
               <span className="text-blue-400 font-bold hover:underline">Audit →</span>
             </div>
           </Card>
 
-          <Card onClick={() => setActiveTab("advance-tax")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition p-4 shadow-sm">
+          <Card onClick={() => setActiveTab("advance-tax")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition gap-3 p-5 shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Advance Tax Q2 (Sep 15)</span>
               <Calculator className="size-4 text-amber-500"/>
             </div>
-            <div className="text-lg sm:text-xl font-bold font-mono text-foreground">
+            <div className="text-2xl font-bold font-mono text-foreground">
               ₹{formatInr(advanceTaxData?.installments?.[1]?.quarterInstallment ?? advanceTaxData?.installments?.[1]?.cumulativeAmount ?? 0)}
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>45% Cumulative Due</span>
               <span className="text-blue-400 font-bold hover:underline">Challan 280 →</span>
             </div>
           </Card>
 
-          <Card onClick={() => setActiveTab("schedule-3")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition p-4 shadow-sm">
+          <Card onClick={() => setActiveTab("schedule-3")} className="border-border bg-card/90 hover:bg-accent/40 cursor-pointer transition gap-3 p-5 shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
               <span className="text-xs font-medium">Schedule III Profit (PAT)</span>
               <Building2 className="size-4 text-sky-500"/>
             </div>
-            <div className="text-lg sm:text-xl font-bold font-mono text-emerald-500">
+            <div className="text-2xl font-bold font-mono text-emerald-500">
               ₹{formatInr(schedule3Data?.statementOfProfitAndLoss?.profitAfterTax ?? schedule3Data?.profitAndLoss?.profitAfterTax ?? 0)}
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>Balance Sheet Balanced</span>
               <span className="text-blue-400 font-bold hover:underline">View MCA →</span>
             </div>
           </Card>
         </div>
 
-        {/* ========================================================= */}
-        {/* AUTONOMOUS CA SUITE DEDICATED SIDEBAR + WORKSPACE         */}
-        {/* ========================================================= */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="grid gap-6 lg:grid-cols-[240px_1fr] items-start">
-          <aside className="rounded-2xl border border-border bg-card p-3 shadow-xs lg:sticky lg:top-6">
-            <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Autonomous CA
-            </p>
-            <TabsList className="flex flex-col items-stretch gap-1 bg-transparent p-0 h-auto w-full">
-              <span className="px-2.5 pt-2 pb-1 text-[10px] font-medium text-muted-foreground/80">Overview &amp; AI</span>
-              <TabsTrigger value="overview" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Layers className="size-3.5 shrink-0"/>
-                <span>Overview</span>
-              </TabsTrigger>
-              <TabsTrigger value="ca-copilot" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Bot className="size-3.5 shrink-0"/>
-                <span>AI CA Co-Pilot</span>
-              </TabsTrigger>
-
-              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">GST &amp; Direct Tax</span>
-              <TabsTrigger value="gstn-filing" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <FileCode className="size-3.5 shrink-0"/>
-                <span>GSTN JSON</span>
-              </TabsTrigger>
-              <TabsTrigger value="gstr-2b" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <FileCheck className="size-3.5 shrink-0"/>
-                <span>GSTR-2B ITC</span>
-              </TabsTrigger>
-              <TabsTrigger value="advance-tax" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Calculator className="size-3.5 shrink-0"/>
-                <span>Advance Tax</span>
-              </TabsTrigger>
-              <TabsTrigger value="tds-hub" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Coins className="size-3.5 shrink-0"/>
-                <span>TDS Hub</span>
-              </TabsTrigger>
-              <TabsTrigger value="founder-tax" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Wallet className="size-3.5 shrink-0"/>
-                <span>Founder Tax</span>
-              </TabsTrigger>
-
-              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">Audit &amp; Ledgers</span>
-              <TabsTrigger value="invoice-auditor" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Search className="size-3.5 shrink-0"/>
-                <span>Invoice Auditor</span>
-              </TabsTrigger>
-              <TabsTrigger value="msme-43bh" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <ShieldAlert className="size-3.5 shrink-0"/>
-                <span>MSME 43B(h)</span>
-              </TabsTrigger>
-              <TabsTrigger value="books-cleanup" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Sparkles className="size-3.5 shrink-0"/>
-                <span>Books Cleanup</span>
-              </TabsTrigger>
-              <TabsTrigger value="audit-prep" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <FileCheck className="size-3.5 shrink-0"/>
-                <span>Audit Prep</span>
-              </TabsTrigger>
-
-              <span className="px-2.5 pt-3 pb-1 text-[10px] font-medium text-muted-foreground/80">Statutory &amp; Defense</span>
-              <TabsTrigger value="schedule-3" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Building2 className="size-3.5 shrink-0"/>
-                <span>Schedule III</span>
-              </TabsTrigger>
-              <TabsTrigger value="tax-audit" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <FileSpreadsheet className="size-3.5 shrink-0"/>
-                <span>Tax Audit 3CD</span>
-              </TabsTrigger>
-              <TabsTrigger value="roc-compliance" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Building2 className="size-3.5 shrink-0"/>
-                <span>ROC &amp; MCA</span>
-              </TabsTrigger>
-              <TabsTrigger value="notice-defense" className="justify-start gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Scale className="size-3.5 shrink-0"/>
-                <span>Notice Defense</span>
-              </TabsTrigger>
-            </TabsList>
-          </aside>
-          <div className="min-w-0 space-y-6">
-
-          {/* ========================================================= */}
-          {/* TAB 0: EXECUTIVE OVERVIEW                                 */}
-          {/* ========================================================= */}
-          <TabsContent value="overview" className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-3">
-              {/* Left 2 Cols: Capabilities & Quick Actions */}
+            <div className="grid items-start gap-6 lg:grid-cols-3">
               <div className="lg:col-span-2 space-y-6">
-                <Card className="border-border bg-card/95 shadow-md">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base font-bold flex items-center gap-2">
-                      <Scale className="size-5 text-blue-400"/>
-                      How Prava Replaces Your Chartered Accountant Retainer
-                    </CardTitle>
-                    <CardDescription className="text-xs leading-relaxed">
-                      Indian businesses traditionally spend ₹20,000 to ₹1,50,000/month on CA retainers for routine compliance. Prava executes every statutory duty with algorithmic precision and legal citations:
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3.5">
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <div onClick={() => setActiveTab("gstn-filing")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <FileCode className="size-4 text-emerald-500"/>
-                          <span>1. GSTR-3B & 1 Filing Return</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Auto-computes Table 3.1 outward liability, reverses 17(5) blocked ITC, and outputs official GSTN Portal JSON.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("invoice-auditor")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Search className="size-4 text-blue-400"/>
-                          <span>2. AI Vendor Invoice Auditor</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Vets bills for Section 17(5) blocked ITC (food/vehicles), Section 43B(h) MSME due dates, and TDS 194J/C.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("schedule-3")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Building2 className="size-4 text-sky-500"/>
-                          <span>3. Schedule III Financials</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Generates corporate Balance Sheet, Profit & Loss statement, and 11 mandatory analytical ratios for ROC AOC-4.
-                        </p>
-                      </div>
-
-                      <div onClick={() => setActiveTab("ca-copilot")} className="p-3 rounded-xl border border-border/80 bg-background/60 hover:bg-accent/40 cursor-pointer transition">
-                        <div className="flex items-center gap-2 text-xs font-bold text-foreground mb-1">
-                          <Bot className="size-4 text-amber-500"/>
-                          <span>4. RAG-Powered AI CA Desk</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Ask any question on capital goods ITC, cash payment limits, founder salary, or notice defenses with instant citations.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 flex flex-wrap gap-2">
-                      <Button size="sm" onClick={() => setActiveTab("gstn-filing")} className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                        <Download className="mr-1.5 size-3.5"/>
-                        Download GSTR-3B JSON
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setActiveTab("invoice-auditor")} className="text-xs font-semibold">
-                        <Search className="mr-1.5 size-3.5"/>
-                        Audit Vendor Invoices
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setActiveTab("schedule-3")} className="text-xs font-semibold">
-                        <Building2 className="mr-1.5 size-3.5"/>
-                        View Balance Sheet
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-
                 {/* Audit Health Summary */}
                 <Card className="border-border bg-card/95 shadow-md">
                   <CardHeader className="pb-3">
@@ -714,7 +587,7 @@ export default function CaSuite() {
                       Statutory Compliance & Audit Health Indicators
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+                  <CardContent className="space-y-5">
                     {(() => {
                       const advCoverage = advanceTaxData?.isAdvanceTaxApplicable
                         ? (advanceTaxData.installments?.some(i => i.status === "paid") ? 100 : 75)
@@ -772,41 +645,72 @@ export default function CaSuite() {
                     })()}
                   </CardContent>
                 </Card>
-              </div>
 
-              {/* Right Column: Upcoming Statutory Deadlines */}
-              <div className="space-y-6">
-                <Card className="border-border bg-card/95 shadow-md">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-sm font-bold flex items-center gap-2">
-                      <Calendar className="size-4 text-blue-400"/>
-                      Upcoming Indian Statutory Deadlines
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Avoid interest penalties under Section 50, 234C, and 234E.
-                    </CardDescription>
+                <Card className="gap-4 border-border bg-card/95 shadow-md">
+                  <CardHeader>
+                    <CardTitle className="text-sm font-bold">Quick tools</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3">
-                    {calendarData?.map((item) => (<div key={item.id} className={`p-3 rounded-xl border text-xs space-y-1 ${item.status === "critical_due"
-                ? "border-rose-500/30 bg-rose-500/5"
-                : item.status === "due_soon"
-                    ? "border-amber-500/30 bg-amber-500/5"
-                    : "border-border bg-card/40"}`}>
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-foreground">{item.title}</span>
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary">
-                            {item.dueDate}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-muted-foreground flex items-center justify-between">
-                          <span>{item.applicableSection}</span>
-                          <span className="font-bold text-foreground">{item.daysRemaining} days left</span>
-                        </div>
-                        <p className="text-[10px] text-rose-500/90 font-mono pt-0.5">{item.statutoryPenalty}</p>
-                      </div>))}
+                  <CardContent>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <button type="button" onClick={() => setActiveTab("gstn-filing")} className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-left hover:bg-accent/40 transition">
+                        <FileCode className="mt-0.5 size-5 shrink-0 text-emerald-500"/>
+                        <span>
+                          <span className="block text-sm font-semibold text-foreground">GSTR-3B & 1 Filing Return</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Outward liability, 17(5) reversals and GSTN Portal JSON.</span>
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => setActiveTab("invoice-auditor")} className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-left hover:bg-accent/40 transition">
+                        <Search className="mt-0.5 size-5 shrink-0 text-blue-400"/>
+                        <span>
+                          <span className="block text-sm font-semibold text-foreground">AI Vendor Invoice Auditor</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Blocked ITC, MSME due dates and TDS checks.</span>
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => setActiveTab("schedule-3")} className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-left hover:bg-accent/40 transition">
+                        <Building2 className="mt-0.5 size-5 shrink-0 text-sky-500"/>
+                        <span>
+                          <span className="block text-sm font-semibold text-foreground">Schedule III Financials</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Balance sheet, profit and loss, and ratios.</span>
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => setActiveTab("ca-copilot")} className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-left hover:bg-accent/40 transition">
+                        <Bot className="mt-0.5 size-5 shrink-0 text-amber-500"/>
+                        <span>
+                          <span className="block text-sm font-semibold text-foreground">RAG-Powered AI CA Desk</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Tax questions answered with citations.</span>
+                        </span>
+                      </button>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
+
+              <Card className="border-border bg-card/95 shadow-md">
+                <CardHeader>
+                  <CardTitle className="text-sm font-bold flex items-center gap-2">
+                    <Calendar className="size-4 text-blue-400"/>
+                    Upcoming Statutory Deadlines
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="divide-y divide-white/[0.06]">
+                    {calendarData?.map((item) => (<li key={item.id} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="text-sm font-semibold leading-snug text-foreground">{item.title}</span>
+                          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${item.status === "critical_due"
+                ? "bg-rose-500/10 text-rose-400"
+                : item.status === "due_soon"
+                    ? "bg-amber-500/10 text-amber-400"
+                    : "bg-white/[0.06] text-slate-300"}`}>
+                            {item.daysRemaining} days
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{item.dueDate} · {item.applicableSection}</p>
+                        <p className="text-[11px] leading-relaxed text-slate-500">{item.statutoryPenalty}</p>
+                      </li>))}
+                  </ul>
+                </CardContent>
+              </Card>
             </div>
           </TabsContent>
 
