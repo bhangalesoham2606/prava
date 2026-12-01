@@ -19,12 +19,9 @@ export default function CaReview() {
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-slate-200/80 dark:border-white/[0.06] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20 px-2.5 py-0.5 text-[10px] font-mono font-bold">Chartered Accountant Verification Hub</span>
-            <h1 className="font-['Playfair_Display',Georgia,serif] mt-2 text-3xl sm:text-4xl font-normal tracking-tight text-slate-900 dark:text-white">
-              Chartered Accountant & <em className="italic font-normal">Audit Verification</em>
-            </h1>
-            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Track statutory returns, audit observations, and compliance certificates signed off by your designated in-house CA.
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">CA Review</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Work submitted to your Chartered Accountant and their observations.
             </p>
           </div>
 

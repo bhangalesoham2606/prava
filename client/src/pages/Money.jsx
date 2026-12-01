@@ -1,5 +1,4 @@
 import DashboardLayout from "@/components/DashboardLayout";
-import { TiltCard } from "@/components/TiltCard";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -64,7 +63,6 @@ function TdsCalculatorWidget({ currency, locale }) {
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
-      <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
       <div className="flex items-center gap-2.5">
         <span className="flex size-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
           <Calculator className="size-4" />
@@ -224,12 +222,9 @@ export default function Money() {
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="prava-tag">Money & Working Capital</span>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
-              Money In, Money Out & <em className="italic font-normal">Who You Owe</em>
-            </h1>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Track customer receivables, overdue bills, and vendor TDS requirements in clear plain language.
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Money</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              What customers owe you and what you owe vendors.
             </p>
           </div>
 
@@ -256,7 +251,7 @@ export default function Money() {
 
         {/* ── 1. Top Key Financial Figures in Plain English ────────────────── */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <TiltCard className="prava-card p-5">
+          <div className="prava-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Money In (Earnings)
@@ -267,9 +262,9 @@ export default function Money() {
             </div>
             <p className="prava-mono mt-3 text-2xl font-bold text-foreground">{fmt(revenue)}</p>
             <p className="mt-1 text-[10px] text-muted-foreground">Verified sales invoices & receipts</p>
-          </TiltCard>
+          </div>
 
-          <TiltCard className="prava-card p-5">
+          <div className="prava-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Money Out (Expenses)
@@ -280,9 +275,9 @@ export default function Money() {
             </div>
             <p className="prava-mono mt-3 text-2xl font-bold text-foreground">{fmt(expenses)}</p>
             <p className="mt-1 text-[10px] text-muted-foreground">Supplier bills & operational costs</p>
-          </TiltCard>
+          </div>
 
-          <TiltCard className="prava-card p-5">
+          <div className="prava-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Net Operating Margin
@@ -303,9 +298,9 @@ export default function Money() {
               {fmt(netIncome)}
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground">Income minus verified expenses</p>
-          </TiltCard>
+          </div>
 
-          <TiltCard className="prava-card p-5">
+          <div className="prava-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Available Cash Liquidity
@@ -316,7 +311,7 @@ export default function Money() {
             </div>
             <p className="prava-mono mt-3 text-2xl font-bold text-foreground">{fmt(cash)}</p>
             <p className="mt-1 text-[10px] text-muted-foreground">Verified operating funds available</p>
-          </TiltCard>
+          </div>
         </div>
 
         {/* ── 2. Money Customers Still Owe You (Accounts Receivable) ───────── */}

@@ -91,6 +91,15 @@ describe("PHASES 6 & 7: Autonomous CA Suite & Business Workflows Tests", () => {
       expect(aoc4).toBeDefined();
       expect(aoc4.required).toBe(true);
 
+      // Nothing is "ready" without records behind it
+      expect(workspace.readinessScorePct).toBe(0);
+      expect(workspace.evidenceIndex.every(e => e.documentsIndexed === 0)).toBe(true);
+      const withPurchase = prepareAuditWorkspace(mockCompany, [
+        { document: { id: 1, businessId: mockCompany.id }, extraction: { invoiceType: "purchase" } },
+      ]);
+      expect(withPurchase.checklist.find(c => c.id === "chk_3").status).toBe("ready");
+      expect(withPurchase.evidenceIndex.find(e => e.binderIndex === "B-01").documentsIndexed).toBe(1);
+
       // Verify Evidence Index
       expect(workspace.evidenceIndex.length).toBeGreaterThan(0);
       expect(workspace.auditorNotice).toBeDefined();

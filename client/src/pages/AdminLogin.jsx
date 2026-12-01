@@ -43,12 +43,11 @@ export default function AdminLogin() {
         </div>
 
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-2xl backdrop-blur-xl">
-          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
 
           <div className="border-b border-white/[0.06] px-7 py-7 bg-white/[0.01]">
             <div className="flex items-center gap-2">
               <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
+                <span className="size-1.5 rounded-full bg-cyan-400" />
                 PROTECTED ADMIN CONSOLE
               </span>
             </div>

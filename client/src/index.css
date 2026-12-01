@@ -152,10 +152,7 @@
   .dark body,
   .app-theme {
     background-color: #030712;
-    background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(37, 99, 235, 0.15) 0%, rgba(56, 189, 248, 0.05) 30%, transparent 70%);
-    background-size: 100% 100%;
-    background-attachment: fixed;
-  }
+      }
 
   body:not(.dark) {
     background-color: #f5f7fa;

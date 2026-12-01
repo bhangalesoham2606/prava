@@ -66,7 +66,6 @@ function initialForm(business) {
 function Section({ title, description, icon: Icon, children }) {
   return (
     <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-md">
-      <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/25 to-transparent pointer-events-none" />
       <div className="border-b border-white/[0.06] px-5 py-4">
         <div className="flex items-center gap-2.5">
           {Icon ? <Icon className="size-4 text-cyan-400" /> : null}
@@ -321,19 +320,11 @@ export default function InvoiceStudio() {
       <div className="mx-auto max-w-6xl space-y-6 py-2">
         {/* Banner */}
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] p-6 shadow-xl sm:p-8">
-          <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent pointer-events-none" />
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
-                <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                INVOICE & BILL STUDIO
-              </span>
-              <h1 className="mt-3 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                Create a document. <span className="text-slate-400">Download it instantly.</span>
-              </h1>
-              <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-400">
-                Fill in your own invoice or bill, and Prava produces a print-ready PDF with correct tax
-                treatment, an amount in words and a full audit trail — no external software needed.
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Invoice Studio</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Create an invoice or bill and download it as a PDF.
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -675,7 +666,6 @@ export default function InvoiceStudio() {
             {/* Summary column */}
             <aside className="space-y-4 lg:sticky lg:top-6">
               <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-md">
-                <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
                 <div className="border-b border-white/[0.06] px-5 py-4">
                   <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
                     <span className="size-1.5 rounded-full bg-cyan-400" />

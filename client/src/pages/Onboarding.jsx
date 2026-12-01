@@ -3,7 +3,6 @@ import { PravaMark } from "@/components/PravaMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ElectricHorizonBackground from "@/components/ElectricHorizonBackground";
 import { startLogin } from "@/const";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -99,7 +98,7 @@ export default function Onboarding() {
                 previous?.length ? [data, ...previous.filter((business) => business.id !== data.id)] : [data]
             );
             await queryClient.invalidateQueries({ queryKey: ["businesses"] });
-            toast.success("Business command center initialized successfully.", {
+            toast.success("Business profile saved.", {
                 description: `Workspace '${data.name}' ready for CA audits and invoice processing.`,
             });
             setIsCompleted(true);
@@ -191,9 +190,7 @@ export default function Onboarding() {
     if (!isAuthenticated || !user) {
         return (
             <div className="relative flex min-h-screen items-center justify-center bg-[#030712] p-4 text-white overflow-hidden">
-                <ElectricHorizonBackground variant="hero" />
                 <div className="relative z-10 flex max-w-md w-full flex-col items-center gap-6 rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-8 text-center shadow-2xl backdrop-blur-xl">
-                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent" />
                     <PravaMark size="lg" />
                     <div>
                         <h1 className="text-xl font-medium tracking-tight text-white">
@@ -214,7 +211,6 @@ export default function Onboarding() {
 
     return (
         <div className="relative min-h-screen bg-[#030712] px-4 py-8 text-white sm:px-8 overflow-hidden">
-            <ElectricHorizonBackground variant="header" />
             <div className="relative z-10 mx-auto max-w-5xl">
                 <header className="flex items-center justify-between border-b border-white/[0.08] pb-5">
                     <button onClick={() => setLocation("/")} className="outline-none">
@@ -223,23 +219,18 @@ export default function Onboarding() {
                     <div className="flex items-center gap-3">
                         <div className="flex items-center gap-2 text-xs font-mono text-cyan-400">
                             <ShieldCheck className="size-4 text-cyan-400" />
-                            ISOLATED WORKSPACE CONTEXT
+                            Private workspace
                         </div>
                         <ThemeToggle />
                     </div>
                 </header>
 
                 <main className="relative mt-8 grid overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0B0F19] to-[#070A12] shadow-2xl lg:grid-cols-[0.75fr_1.25fr]">
-                    <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none" />
 
                     {/* Left Summary Sidebar */}
                     <aside className="border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#070A12] p-7 sm:p-10">
-                        <span className="eyebrow-chip inline-flex items-center gap-1.5 border-cyan-500/30 text-cyan-400 bg-cyan-500/10">
-                            <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                            SETUP TELEMETRY
-                        </span>
                         <h1 className="mt-4 text-2xl sm:text-3xl font-medium tracking-tight text-white">
-                            Establish your business <span className="text-slate-400">operating system</span>.
+                            Set up your business
                         </h1>
                         <p className="mt-3 text-xs leading-relaxed text-slate-400">
                             Set the regional tax rules, currency profile, and industry classification for automated bookkeeping and CA assignment.
@@ -281,7 +272,7 @@ export default function Onboarding() {
                                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
                                     <div>
                                         <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                                            <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                                            <span className="size-1.5 rounded-full bg-emerald-400" />
                                             ACTIVE & VERIFIED WORKSPACE
                                         </span>
                                         <h2 className="text-xl font-semibold text-white mt-1">
@@ -365,7 +356,7 @@ export default function Onboarding() {
                                         className="w-full h-10 rounded-full bg-white text-xs font-semibold text-black hover:bg-slate-200 transition shadow-md"
                                     >
                                         <Building2 className="mr-2 size-3.5" />
-                                        Return to Dashboard & Command Center
+                                        Return to Dashboard
                                     </Button>
                                     <Button
                                         type="button"
@@ -672,7 +663,7 @@ export default function Onboarding() {
                                             ) : (
                                                 <>
                                                     <Building2 className="mr-2 size-3.5" />
-                                                    {existingBusiness?.id ? "Save Business Profile Changes" : "Launch Command Center"}
+                                                    {existingBusiness?.id ? "Save Business Profile Changes" : "Create workspace"}
                                                 </>
                                             )}
                                         </Button>

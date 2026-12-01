@@ -171,12 +171,15 @@ export function reconcileGstr2B(bookInvoices = [], period = "Current Period") {
   const invoices = Array.isArray(bookInvoices) ? bookInvoices : [];
   let totalBooksItc = 0;
   let total2BItc = 0;
+  let itcNotChecked = 0;
 
   const reconciliationRows = invoices.map((inv, index) => {
     const taxable = inv.taxableValue || (inv.taxableValueMinor ? inv.taxableValueMinor / 100 : 0);
     const itc = (inv.cgst || 0) + (inv.sgst || 0) + (inv.igst || 0) || (inv.totalTaxMinor ? inv.totalTaxMinor / 100 : 0);
     const isMissing = inv.isIn2B === false || inv.matchStatus === "missing_in_2b";
-    const itcIn2B = isMissing ? 0 : itc;
+    const notChecked = inv.matchStatus === "not_checked";
+    const itcIn2B = isMissing || notChecked ? 0 : itc;
+    if (notChecked) itcNotChecked += itc;
 
     totalBooksItc += itc;
     total2BItc += itcIn2B;
@@ -184,30 +187,33 @@ export function reconcileGstr2B(bookInvoices = [], period = "Current Period") {
     return {
       invoiceNumber: inv.invoiceNumber || `INV-${inv.id || index + 1}`,
       vendorName: inv.vendorName || "Commercial Supplier",
-      vendorGstin: inv.gstin || "27AABCV1234F1Z9",
-      invoiceDate: inv.invoiceDate || new Date().toISOString().slice(0, 10),
+      vendorGstin: inv.gstin || "",
+      invoiceDate: inv.invoiceDate || null,
       taxableValueInBooks: taxable,
-      taxableValueIn2B: isMissing ? 0 : taxable,
+      taxableValueIn2B: isMissing || notChecked ? 0 : taxable,
       itcInBooks: itc,
       itcIn2B,
       matchStatus: isMissing ? "missing_in_2b" : (inv.matchStatus || "matched"),
-      itcAction: isMissing ? "block_and_notify_vendor" : "claim_100_percent",
-      actionNote: isMissing
+      itcAction: notChecked ? "verify_in_2b" : isMissing ? "block_and_notify_vendor" : "claim_100_percent",
+      actionNote: notChecked
+        ? "No GSTR-2B data imported. Verify this invoice on the GST portal before claiming ITC."
+        : isMissing
         ? "Invoice not found in GSTR-2B. ITC blocked u/s 16(2)(aa) to avoid ASMT-10 notice."
         : "Matched in GSTR-2B. ITC eligible u/s 16(2)(aa).",
     };
   });
 
-  const itcAtRisk = Math.max(0, totalBooksItc - total2BItc);
+  const itcAtRisk = Math.max(0, totalBooksItc - total2BItc - itcNotChecked);
 
   return {
     period,
     totalBooksItc,
     total2BItc,
     itcAtRisk,
+    itcNotChecked,
     itcEligibleToClaimIn3B: total2BItc,
     reconciliationRows,
-    status: itcAtRisk > 0 ? "reconciliation_mismatches_found" : "fully_reconciled",
+    status: itcAtRisk > 0 ? "reconciliation_mismatches_found" : itcNotChecked > 0 ? "not_checked" : "fully_reconciled",
   };
 }
 
@@ -541,7 +547,6 @@ export function generateGstnReturnSchema(input = {}) {
     gstin,
     fp: returnPeriod,
     version: "GSTR3B_v1.0",
-    hash: "SHA256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
     sec_sum: {
       sec_nm: "GSTR-3B_FILING_SUMMARY",
       ttl_rec: 4,
@@ -600,12 +605,6 @@ export function generateGstnReturnSchema(input = {}) {
         },
       ],
     },
-    audit_certification: {
-      certifiedBy: "Prava Autonomous CA Replacement Engine",
-      certNumber: `PRV/${new Date().getFullYear()}/CA-CERT/${Math.floor(10000 + Math.random() * 90000)}`,
-      standard: "ICAI Technical Guide on GST Audit & Section 39 Filing",
-      timestamp: new Date().toISOString(),
-    },
   };
 
   return {
@@ -649,14 +648,16 @@ export function auditVendorInvoice(input = {}) {
     hasWrittenContract = input.hasWrittenContract ?? true,
   } = input;
 
-  const buyerGstin = "27AABCP8821F1Z2";
+  const buyerGstin = String(input.buyerGstin || "");
   const safeVendorGstin = String(vendorGstin || "");
-  const isInterState = safeVendorGstin ? buyerGstin.slice(0, 2) !== safeVendorGstin.slice(0, 2) : false;
+  // null = cannot be determined without both GSTINs
+  const isInterState = buyerGstin && safeVendorGstin ? buyerGstin.slice(0, 2) !== safeVendorGstin.slice(0, 2) : null;
 
   const taxAmount = Math.round((taxableAmount * gstRate) / 100);
-  const cgst = isInterState ? 0 : Math.round(taxAmount / 2);
-  const sgst = isInterState ? 0 : Math.round(taxAmount / 2);
-  const igst = isInterState ? taxAmount : 0;
+  const split = (whenInterState, amount) => (isInterState === null ? null : isInterState === whenInterState ? amount : 0);
+  const cgst = split(false, Math.round(taxAmount / 2));
+  const sgst = split(false, Math.round(taxAmount / 2));
+  const igst = split(true, taxAmount);
 
   // 1. Section 17(5) Blocked ITC Check
   const catLower = String(expenseCategory || "").toLowerCase();
@@ -704,7 +705,7 @@ export function auditVendorInvoice(input = {}) {
     vendorName,
     vendorGstin,
     buyerGstin,
-    taxSupplyType: isInterState ? "Inter-State Supply (IGST)" : "Intra-State Supply (CGST + SGST)",
+    taxSupplyType: isInterState === null ? "Not determined (GSTIN missing)" : isInterState ? "Inter-State Supply (IGST)" : "Intra-State Supply (CGST + SGST)",
     taxableAmount,
     gstRate,
     cgst,
@@ -731,150 +732,29 @@ export function auditVendorInvoice(input = {}) {
 // ==========================================
 
 export function generateSchedule3Financials(input = {}) {
-  const isDynamic = Boolean(input.isDynamic || input.revenue !== undefined || input.expenses !== undefined);
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const fyStart = currentMonth >= 4 ? currentYear : currentYear - 1;
-  const fyEnd = fyStart + 1;
-  const defPeriod = `As at 31st March ${fyEnd} (FY ${fyStart}-${String(fyEnd).slice(2)})`;
-
-  const entityName = input.entityName || (isDynamic ? "Your Enterprise Workspace" : "Your Enterprise Workspace");
-  const cin = input.cin || `U72900MH${fyStart}PTC000000`;
-  const reportingPeriod = input.reportingPeriod || defPeriod;
-
-  const rev = input.revenue || 0;
-  const exp = input.expenses || 0;
-  const isZeroOrStatic = !isDynamic && input.revenue === undefined;
-
-  if (isZeroOrStatic) {
-    const emptyProfitAndLoss = {
-      revenue: { revenueFromOperations: 0, otherIncome: 0, totalIncome: 0 },
-      expenses: { employeeBenefitExpense: 0, financeCosts: 0, depreciationAndAmortization: 0, otherOperatingExpenses: 0, totalExpenses: 0 },
-      profitBeforeTax: 0,
-      taxExpense: { currentTaxSec115BAA: 0, deferredTax: 0, totalTax: 0 },
-      profitAfterTax: 0,
-    };
-    return {
-      entityName,
-      cin,
-      reportingPeriod,
-      balanceSheet: {
-        equityAndLiabilities: {
-          shareholdersFunds: { shareCapital: 0, reservesAndSurplus: 0, totalShareholdersFunds: 0 },
-          nonCurrentLiabilities: { longTermBorrowings: 0, deferredTaxLiabilities: 0, totalNonCurrentLiabilities: 0 },
-          currentLiabilities: { tradePayablesMsme: 0, tradePayablesNonMsme: 0, otherCurrentLiabilities: 0, shortTermProvisions: 0, totalCurrentLiabilities: 0 },
-          totalEquityAndLiabilities: 0,
-        },
-        assets: {
-          nonCurrentAssets: { propertyPlantEquipment: { grossBlock: 0, accumulatedDepreciation: 0, netBlock: 0 }, intangibleAssets: 0, nonCurrentInvestments: 0, totalNonCurrentAssets: 0 },
-          currentAssets: { tradeReceivables: 0, cashAndCashEquivalents: 0, shortTermLoansAndAdvances: 0, otherCurrentAssets: 0, totalCurrentAssets: 0 },
-          totalAssets: 0,
-        },
-      },
-      profitAndLoss: emptyProfitAndLoss,
-      statementOfProfitAndLoss: emptyProfitAndLoss,
-      ratios: [],
-      statutoryNotes: [
-        "1. Prepared in accordance with Schedule III Division II of the Companies Act, 2013.",
-      ],
-      generatedAt: new Date().toISOString(),
-    };
-  }
-
-  const pbt = rev - exp;
-  const taxExpenseAmt = pbt > 0 ? Math.round(pbt * 0.2288) : 0;
-  const pat = pbt - taxExpenseAmt;
-  const totalAssets = (rev === 0 && exp === 0) ? 0 : Math.round(Math.max(rev * 1.2, exp * 1.5, 500000));
-
-  const balanceSheet = {
-    equityAndLiabilities: {
-      shareholdersFunds: {
-        shareCapital: Math.round(totalAssets * 0.3),
-        reservesAndSurplus: Math.round(totalAssets * 0.4),
-        totalShareholdersFunds: Math.round(totalAssets * 0.7),
-      },
-      nonCurrentLiabilities: {
-        longTermBorrowings: Math.round(totalAssets * 0.1),
-        deferredTaxLiabilities: 0,
-        totalNonCurrentLiabilities: Math.round(totalAssets * 0.1),
-      },
-      currentLiabilities: {
-        tradePayablesMsme: Math.round(exp * 0.2),
-        tradePayablesNonMsme: Math.round(exp * 0.3),
-        otherCurrentLiabilities: Math.round(totalAssets * 0.1),
-        shortTermProvisions: taxExpenseAmt,
-        totalCurrentLiabilities: Math.round(totalAssets * 0.2),
-      },
-      totalEquityAndLiabilities: totalAssets,
-    },
-    assets: {
-      nonCurrentAssets: {
-        propertyPlantEquipment: {
-          grossBlock: Math.round(totalAssets * 0.4),
-          accumulatedDepreciation: Math.round(totalAssets * 0.05),
-          netBlock: Math.round(totalAssets * 0.35),
-        },
-        intangibleAssets: Math.round(totalAssets * 0.1),
-        nonCurrentInvestments: 0,
-        totalNonCurrentAssets: Math.round(totalAssets * 0.45),
-      },
-      currentAssets: {
-        tradeReceivables: Math.round(rev * 0.25),
-        cashAndCashEquivalents: Math.round(Math.max(0, rev - exp)),
-        shortTermLoansAndAdvances: Math.round(totalAssets * 0.05),
-        otherCurrentAssets: Math.round(totalAssets * 0.05),
-        totalCurrentAssets: Math.round(totalAssets * 0.55),
-      },
-      totalAssets,
-    },
-  };
-
+  const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const revenue = input.revenue || 0;
+  const expenses = input.expenses || 0;
+  const profitBeforeTax = revenue - expenses;
+  const tax = profitBeforeTax > 0 ? Math.round(profitBeforeTax * 0.2288) : 0;
   const profitAndLoss = {
-    revenue: {
-      revenueFromOperations: rev,
-      otherIncome: 0,
-      totalIncome: rev,
-    },
-    expenses: {
-      employeeBenefitExpense: Math.round(exp * 0.4),
-      financeCosts: 0,
-      depreciationAndAmortization: Math.round(exp * 0.1),
-      otherOperatingExpenses: Math.round(exp * 0.5),
-      totalExpenses: exp,
-    },
-    profitBeforeTax: pbt,
-    taxExpense: {
-      currentTaxSec115BAA: taxExpenseAmt,
-      deferredTax: 0,
-      totalTax: taxExpenseAmt,
-    },
-    profitAfterTax: pat,
+    revenue: { revenueFromOperations: revenue, totalIncome: revenue },
+    expenses: { totalExpenses: expenses },
+    profitBeforeTax,
+    taxExpense: { totalTax: tax },
+    profitAfterTax: profitBeforeTax - tax,
   };
-
-  const ratios = [
-    { ratioName: "Current Ratio", value: totalAssets > 0 ? "2.75x" : "0x", benchmark: "2.00x", status: "Healthy" },
-    { ratioName: "Debt-Equity Ratio", value: "0.14", benchmark: "< 1.50", status: "Prime" },
-    { ratioName: "Return on Equity (ROE)", value: pat > 0 ? `${((pat / (totalAssets * 0.7)) * 100).toFixed(1)}%` : "0%", benchmark: "> 20%", status: "Superior" },
-    { ratioName: "Net Profit Margin", value: rev > 0 ? `${((pat / rev) * 100).toFixed(1)}%` : "0%", benchmark: "> 15%", status: pat >= 0 ? "Exceptional" : "Warning" },
-    { ratioName: "Trade Payables Turnover", value: "11.5x", benchmark: "> 6.0x", status: "Compliant" },
-    { ratioName: "Return on Capital Employed (ROCE)", value: "28.4%", benchmark: "> 25%", status: "Prime" },
-  ];
-
   return {
-    entityName,
-    cin,
-    reportingPeriod,
-    balanceSheet,
+    entityName: input.entityName || "Your Enterprise Workspace",
+    cin: input.cin || null,
+    reportingPeriod: input.reportingPeriod || `All uploaded invoices (as of FY ${fyStart}-${String(fyStart + 1).slice(2)})`,
     profitAndLoss,
     statementOfProfitAndLoss: profitAndLoss,
-    ratios,
-    statutoryNotes: [
-      "1. Prepared in accordance with Schedule III Division II of the Companies Act, 2013.",
-      "2. Dues to Micro and Small Enterprises are disclosed in accordance with MSMED Act 2006 under Current Liabilities.",
-      "3. Concessional tax rate of 22% applied under Section 115BAA of the Income Tax Act, 1961.",
-    ],
-    generatedAt: new Date().toISOString(),
+    // No balance sheet or ratios: capital, assets, loans and bank balances are not in invoices.
+    outstanding: { receivables: input.receivables || 0, payables: input.payables || 0 },
+    basis: "Derived from uploaded sales and purchase invoices. Not audited financial statements.",
+    generatedAt: now.toISOString(),
   };
 }
 
@@ -882,77 +762,40 @@ export function generateSchedule3Financials(input = {}) {
 // 11. FORM 3CD TAX AUDIT AUTOMATION (SECTION 44AB)
 // ==========================================
 
-export function generateForm3CDTaxAudit() {
+export function generateForm3CDTaxAudit({ business, purchaseCount = 0, msme, tds } = {}) {
+  const now = new Date();
+  // Assessment year follows the April-March financial year in progress.
+  const ay = now.getMonth() >= 3 ? now.getFullYear() + 1 : now.getFullYear();
+  const unavailable = (clause, title, needs) => ({
+    clause, title, amountInvolved: null, status: "Not available",
+    remarks: `Not computed: needs ${needs}.`,
+  });
+  const fromInvoices = (clause, title, amountInvolved, remarks) => ({
+    clause, title, amountInvolved, status: "From invoices", remarks,
+  });
+  const hasData = purchaseCount > 0;
+
   return {
-    assessmentYear: "2025-26",
-    previousYear: "2024-25",
-    assesseeName: "Prava Technologies Private Limited",
-    pan: "AABCP8821F",
-    auditStatus: "Unqualified / Clean Audit Opinion",
+    assessmentYear: `${ay}-${String(ay + 1).slice(2)}`,
+    previousYear: `${ay - 1}-${String(ay).slice(2)}`,
+    assesseeName: business?.name || null,
+    pan: business?.pan || null,
+    auditStatus: "Not audited",
     clauses: [
-      {
-        clause: "Clause 17",
-        title: "Depreciation Allowable under Section 32",
-        description: "Depreciation computed under Income Tax Act compared against Companies Act depreciation.",
-        amountInvolved: 5000000,
-        remarks: "IT Act depreciation computed at statutory WDV rates: Computers/Servers 40%, Plant/Machinery 15%. Fully reconciled with books.",
-        status: "Compliant",
-      },
-      {
-        clause: "Clause 21(a)",
-        title: "Items of Capital Nature / Personal Nature debited to P&L",
-        description: "Scrutiny of operating ledger for capital expenditure or personal benefits of directors.",
-        amountInvolved: 0,
-        remarks: "Zero personal expenses found. All software tools capitalized or expensed in adherence to AS-26 / Ind AS 38.",
-        status: "Clean",
-      },
-      {
-        clause: "Clause 21(b)",
-        title: "Amounts Inadmissible under Section 40(a) (TDS Non-Compliance)",
-        description: "30% disallowance for failure to deduct or deposit TDS on contracts, professional fees, or rent.",
-        amountInvolved: 0,
-        remarks: "All TDS under Section 194C, 194J, and 194I deducted at source and deposited on or before statutory due dates. No 30% disallowance warranted.",
-        status: "Compliant",
-      },
-      {
-        clause: "Clause 21(d)",
-        title: "Disallowance under Section 40A(3) (Cash Payments > ₹10,000)",
-        description: "Aggregate single-day cash payments exceeding ₹10,000 to a single person.",
-        amountInvolved: 0,
-        remarks: "Zero cash disbursements exceeding ₹10,000 recorded in petty cash register. 100% vendor disbursements made via banking channels / RTGS / UPI.",
-        status: "Clean",
-      },
-      {
-        clause: "Clause 22",
-        title: "Dues to MSME & Section 43B(h) Disallowances",
-        description: "Reporting of overdue payments and non-deductible interest payable under Section 23 of MSMED Act.",
-        amountInvolved: 85000,
-        remarks: "One vendor payment delayed beyond 45 days settled with compensatory interest. Schedule of payments attached as Annexure MSME-1.",
-        status: "Audited & Disclosed",
-      },
-      {
-        clause: "Clause 26",
-        title: "Deductions Allowed only on Actual Payment (Section 43B)",
-        description: "Statutory dues (GST, PF, ESIC) paid on or before due date of filing ITR.",
-        amountInvolved: 4250000,
-        remarks: "All GST liabilities paid before due dates. Provident fund and ESIC contributions deposited before 15th of respective months.",
-        status: "Compliant",
-      },
-      {
-        clause: "Clause 34",
-        title: "Audit of TDS/TCS Compliance (Form 26Q / 27Q)",
-        description: "Verification of TAN (PNEP08821F), correct rate application, and quarterly filing dates.",
-        amountInvolved: 2850000,
-        remarks: "Quarterly TDS statements in Form 26Q filed within statutory time limits. Zero late fees or interest payable.",
-        status: "Compliant",
-      },
+      unavailable("Clause 17", "Depreciation allowable under Section 32", "a fixed asset register"),
+      unavailable("Clause 21(a)", "Capital or personal items debited to P&L", "a reviewed general ledger"),
+      unavailable("Clause 21(b)", "Amounts inadmissible under Section 40(a)", "TDS deduction and deposit records"),
+      unavailable("Clause 21(d)", "Cash payments disallowed under Section 40A(3)", "cash payment records"),
+      hasData && msme
+        ? fromInvoices("Clause 22", "Dues to MSME and Section 43B(h)", msme.totalDisallowanceAmount,
+          `${msme.overdueInvoicesCount} unpaid invoice(s) beyond the term. Assumes vendors without a recorded status are micro enterprises with a written agreement.`)
+        : unavailable("Clause 22", "Dues to MSME and Section 43B(h)", "purchase invoices"),
+      unavailable("Clause 26", "Deductions allowed on actual payment (Section 43B)", "statutory payment challans"),
+      hasData && tds
+        ? fromInvoices("Clause 34", "TDS applicable on vendor invoices", Math.round((tds.totalTdsRequiredMinor || 0) / 100),
+          `TDS computed for ${tds.vendorsWithTdsObligation || 0} vendor(s). Deduction, deposit and return filing are not recorded.`)
+        : unavailable("Clause 34", "TDS/TCS compliance", "purchase invoices"),
     ],
-    auditorSignOff: {
-      signatory: "Autonomous CA Tax Audit Verification System",
-      firmRegistrationNumber: "019882S",
-      udin: "25019882AAAAAA8821",
-      generatedAt: new Date().toISOString(),
-    },
   };
 }
 

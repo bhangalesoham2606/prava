@@ -144,7 +144,7 @@ describe("Clean New Business Onboarding & Document Storage", () => {
 
     const financials = await caller.caEngine.schedule3Financials({ businessId: emptyBiz.id });
     expect(financials.entityName).toBe("Solitary Enterprise LLP");
-    expect(financials.balanceSheet.equityAndLiabilities.totalEquityAndLiabilities).toBe(0);
+    expect(financials.balanceSheet).toBeUndefined();
     expect(financials.profitAndLoss.revenue.revenueFromOperations).toBe(0);
   }, 20000);
 });

@@ -93,12 +93,9 @@ export default function Tax() {
         {/* Header */}
         <div className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="prava-tag">Taxes & Statutory Obligations</span>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
-              Taxes, GST & <em className="italic font-normal">What You Need to Pay</em>
-            </h1>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Plain-English calculation of your GST position, TDS deduction obligations, and certified CA review desk.
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Taxes</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your GST position, TDS obligations and upcoming filing dates.
             </p>
           </div>
 
@@ -147,7 +144,6 @@ export default function Tax() {
 
           {/* TDS Obligation Card */}
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07090E] p-5 shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
-            <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono uppercase font-bold text-slate-400">
                 TDS Deductions Pending

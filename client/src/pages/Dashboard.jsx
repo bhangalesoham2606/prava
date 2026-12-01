@@ -1,4 +1,3 @@
-import { TiltCard } from "@/components/TiltCard";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
@@ -282,181 +281,6 @@ function TodayActionsDrawer({ isOpen, onClose, actions = [], onNavigate }) {
   );
 }
 
-// ─── Integration Connector Modal ────────────────────────────────────────────
-function ConnectorModal({ isOpen, onClose, connector, onNavigate }) {
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncText, setLastSyncText] = useState("2 mins ago");
-
-  if (!isOpen || !connector) return null;
-
-  const handleSyncNow = () => {
-    setIsSyncing(true);
-    toast.info(`Initiating synchronization with ${connector.name}…`);
-    setTimeout(() => {
-      setIsSyncing(false);
-      setLastSyncText("Just now");
-      toast.success(`${connector.name} synchronized successfully. Live records updated!`);
-    }, 1200);
-  };
-
-  const Icon = connector.icon;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-[#0B0F19]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-2xl"
-      >
-        <button
-          onClick={onClose}
-          className="absolute right-5 top-5 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
-        >
-          <X className="size-4" />
-        </button>
-
-        <div className="flex items-start gap-4">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-sky-500/30 bg-sky-500/10 text-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
-            <Icon className="size-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-bold text-white tracking-tight">{connector.name}</h3>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-emerald-400">
-                <span className="size-1.5 rounded-full bg-emerald-400" />
-                {connector.status}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-400 font-mono">
-              Protocol: {connector.protocol || "Direct API Gateway"}
-            </p>
-          </div>
-        </div>
-
-        <p className="mt-4 text-xs leading-relaxed text-slate-300">
-          {connector.description}
-        </p>
-
-        {/* Telemetry info */}
-        <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-center">
-          <div>
-            <div className="text-[9px] font-mono text-slate-400">Latency</div>
-            <div className="mt-0.5 text-xs font-bold text-white font-mono">{connector.latency || "38ms"}</div>
-          </div>
-          <div>
-            <div className="text-[9px] font-mono text-slate-400">Status</div>
-            <div className="mt-0.5 text-xs font-bold text-emerald-400 font-mono">Operational</div>
-          </div>
-          <div>
-            <div className="text-[9px] font-mono text-slate-400">Last Synced</div>
-            <div className="mt-0.5 text-xs font-bold text-white font-mono">{lastSyncText}</div>
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <Button
-            onClick={handleSyncNow}
-            disabled={isSyncing}
-            variant="outline"
-            className="flex-1 rounded-full border-white/10 bg-white/[0.04] text-xs font-medium text-white hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-300"
-          >
-            {isSyncing ? (
-              <>
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" /> Synchronizing…
-              </>
-            ) : (
-              <>
-                <RefreshCw className="mr-1.5 size-3.5" /> Sync Now
-              </>
-            )}
-          </Button>
-
-          <Button
-            onClick={() => {
-              onClose();
-              onNavigate(connector.path);
-            }}
-            className="flex-1 rounded-full bg-white text-xs font-semibold text-[#030712] hover:bg-slate-200 shadow-sm"
-          >
-            {connector.actionLabel || "Open Module"} <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        </div>
-
-        <div className="mt-4 text-center">
-          <button
-            onClick={() => {
-              onClose();
-              onNavigate("/integrations");
-            }}
-            className="text-[11px] font-mono text-slate-400 hover:text-sky-300 transition underline underline-offset-4"
-          >
-            View all 5 connectors in Integration Command Center →
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
-const ecosystemConnectors = [
-  {
-    id: "gst",
-    name: "GST Portal",
-    status: "Live Sync",
-    icon: Receipt,
-    path: "/tax",
-    actionLabel: "Open GST Desk",
-    protocol: "GSTN GSP Direct Gateway",
-    latency: "42ms",
-    description: "Automated GSTR-2B purchase ledger sync and Table 4(A) Input Tax Credit (ITC) reconciliation.",
-  },
-  {
-    id: "tally",
-    name: "Tally Prime",
-    status: "XML Connected",
-    icon: Database,
-    path: "/documents",
-    actionLabel: "Open Documents",
-    protocol: "ODBC / XML Port 9000",
-    latency: "18ms",
-    description: "Real-time DayBook transaction ingestion and bi-directional ledger synchronization.",
-  },
-  {
-    id: "zoho",
-    name: "Zoho Books",
-    status: "API Matched",
-    icon: Layers,
-    path: "/documents",
-    actionLabel: "View Matched Bills",
-    protocol: "OAuth 2.0 REST API",
-    latency: "65ms",
-    description: "Continuous cloud webhook sync for sales invoices, vendor bills, and contact records.",
-  },
-  {
-    id: "icai",
-    name: "ICAI Review Desk",
-    status: "CA Verified",
-    icon: ShieldCheck,
-    path: "/ca-review",
-    actionLabel: "Open CA Review Desk",
-    protocol: "Ed25519 Audit Pipeline",
-    latency: "24ms",
-    description: "Direct cryptographic ledger verification pipeline with your assigned Chartered Accountant.",
-  },
-  {
-    id: "bank",
-    name: "Bank Feeds",
-    status: "Statement OCR",
-    icon: Landmark,
-    path: "/money",
-    actionLabel: "Open Money Ledger",
-    protocol: "Account Aggregator / Deep OCR",
-    latency: "55ms",
-    description: "AI-driven bank statement ingestion and automatic 99.4% fuzzy payment reconciliation.",
-  },
-];
-
 // ─── Stat Card with 3-Level Disclosure ──────────────────────────────────────
 function PlainStatCard({
   label,
@@ -515,13 +339,9 @@ function PlainStatCard({
 // ─── Main Workspace Overview ────────────────────────────────────────────────
 function WorkspaceOverview({ business }) {
   const [, setLocation] = useLocation();
-  const [prompt, setPrompt] = useState("");
-  const [isFocused, setIsFocused] = useState(false);
   const [showTodayActions, setShowTodayActions] = useState(false);
   const [showScoreDetails, setShowScoreDetails] = useState(false);
   const [disclosureModal, setDisclosureModal] = useState(null);
-  const [selectedConnector, setSelectedConnector] = useState(null);
-  const [isListening, setIsListening] = useState(false);
 
   // Live queries
   const summary = useQuery({
@@ -568,71 +388,6 @@ function WorkspaceOverview({ business }) {
 
   const assignedCa = caReviewsQuery.data?.assignedCa;
 
-  const handleAskWithQuery = (cleanQuery) => {
-    const q = (cleanQuery || "").trim();
-    if (!q) {
-      setLocation("/assistant");
-      return;
-    }
-    setPrompt(q);
-    try {
-      sessionStorage.setItem("prava_pending_prompt", q);
-    } catch {}
-    setLocation(`/assistant?q=${encodeURIComponent(q)}`);
-  };
-
-  const handleAsk = (e) => {
-    e?.preventDefault?.();
-    handleAskWithQuery(prompt);
-  };
-
-  const handleVoiceToggle = () => {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      toast.info("Voice search simulated: Loaded prompt for Input Tax Credit & GST liability.");
-      setPrompt("What is my current Input Tax Credit (ITC) and GST liability?");
-      return;
-    }
-
-    try {
-      if (isListening) {
-        setIsListening(false);
-        return;
-      }
-      const recognition = new SpeechRec();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = "en-IN";
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        toast.info("Listening… Speak your tax or finance question.");
-      };
-
-      recognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript;
-        setIsListening(false);
-        if (transcript) {
-          handleAskWithQuery(transcript);
-        }
-      };
-
-      recognition.onerror = () => {
-        setIsListening(false);
-        toast.error("Microphone access unavailable. Enter your prompt directly.");
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognition.start();
-    } catch {
-      setIsListening(false);
-      setPrompt("What is my current Input Tax Credit (ITC) and GST liability?");
-    }
-  };
-
   const actionsQuery = useQuery({
     queryKey: ["actions", "list", business.id],
     queryFn: () => api.actions.list({ businessId: business.id }),
@@ -661,178 +416,25 @@ function WorkspaceOverview({ business }) {
       animate="visible"
       variants={staggerContainer(0.06)}
     >
-      {/* ── 1. Hero & BrandGenie Horizon Composition ─────────────────────── */}
-      <motion.div variants={fadeUp} className="relative z-10 pt-6 pb-4 text-center">
-        {/* Hero Headline (Crisp pure white typography with tight tracking) */}
-        <h1 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-[1.12]">
-          Autonomous Intelligence for Your Business Finances
-        </h1>
-
-        {/* Subtitle with Business Greeting */}
-        <p className="mt-3 text-sm text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
-          {getGreeting()}, <span className="text-white font-medium">{business.name}</span>. Real-time GST compliance,
-          autonomous bank reconciliation, and certified CA review desk.
-        </p>
-
-        {/* Action Button Pills (White pill with black arrow circle + secondary ghost pills) */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:flex-row">
-          <button
-            onClick={() => setShowTodayActions(true)}
-            className="brandgenie-pill-primary group"
-          >
-            <Zap className="size-3.5 fill-current" />
-            <span>What should I do today?</span>
-            {todayActionsList.length > 0 && (
-              <span className="ml-1 rounded-full bg-slate-900/15 px-2 py-0.5 text-[10px] font-mono font-bold">
-                {todayActionsList.length}
-              </span>
-            )}
-            <span className="flex size-5 items-center justify-center rounded-full bg-[#030712] text-white transition group-hover:translate-x-0.5">
-              <ArrowRight className="size-2.5" />
-            </span>
-          </button>
-
-          <button
-            onClick={() => setLocation("/documents")}
-            className="brandgenie-pill-ghost"
-          >
-            <FileUp className="size-3.5 text-sky-400" />
-            <span>Drop Invoices</span>
-          </button>
-
-          <button
-            onClick={() => setLocation("/assistant")}
-            className="brandgenie-pill-ghost"
-          >
-            <Bot className="size-3.5 text-sky-400" />
-            <span>Ask Prava AI</span>
-          </button>
+      {/* ── 1. Header ─────────────────────────────────────────────────── */}
+      <motion.div variants={fadeUp} className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{business.name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{getGreeting()}. Here is where your books stand.</p>
         </div>
-
-        <p className="mt-2.5 text-[11px] text-slate-500 font-mono">
-          Try it free. Automated GST matching & instant tax reconciliation.
-        </p>
-
-        {/* BrandGenie Signature Prompt Composer Box (Describe your product or service) */}
-        <motion.div
-          className="mx-auto mt-7 max-w-3xl"
-          animate={isFocused ? { scale: 1.005 } : { scale: 1 }}
-          transition={{ duration: 0.2 }}
-        >
-          <div className="brandgenie-card p-4 sm:p-5 text-left shadow-2xl">
-            <form onSubmit={handleAsk}>
-              <div className="relative">
-                <textarea
-                  rows={2}
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onFocus={() => setIsFocused(true)}
-                  onBlur={() => setIsFocused(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleAsk(e);
-                    }
-                  }}
-                  placeholder="Describe your finance query: 'How much tax do I owe?', 'Reconcile invoice 104', 'Run 43B(h) MSME audit'..."
-                  className="w-full resize-none bg-transparent text-sm sm:text-base font-normal text-white placeholder:text-slate-500 focus:outline-none"
-                />
-
-                {/* Bottom Composer Toolbar (Left: Micro action icons, Right: Circular send button) */}
-                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/[0.06]">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      title={isListening ? "Listening… click to stop" : "Voice prompt"}
-                      onClick={handleVoiceToggle}
-                      className={`flex size-8 items-center justify-center rounded-full border transition ${
-                        isListening
-                          ? "border-rose-500 bg-rose-500/20 text-rose-400 animate-pulse shadow-[0_0_15px_rgba(244,63,94,0.4)]"
-                          : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-sky-500/40 hover:text-sky-300 hover:bg-sky-500/10"
-                      }`}
-                    >
-                      <Mic className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Attach invoice or statement"
-                      onClick={() => {
-                        toast.info("Opening Document Vault to drop invoices & bank statements…");
-                        setLocation("/documents");
-                      }}
-                      className="flex size-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-sky-500/40 hover:text-sky-300 hover:bg-sky-500/10 transition"
-                    >
-                      <Paperclip className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Deep AI reasoning"
-                      onClick={() => handleAskWithQuery("Run autonomous Section 43B(h) MSME compliance audit for all suppliers")}
-                      className="flex size-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-sky-500/40 hover:text-sky-300 hover:bg-sky-500/10 transition"
-                    >
-                      <Sparkles className="size-3.5 text-sky-400" />
-                    </button>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="flex size-9 items-center justify-center rounded-full bg-white text-[#030712] shadow-[0_0_15px_rgba(255,255,255,0.35)] transition hover:scale-105 active:scale-95"
-                  >
-                    <ArrowRight className="size-4" />
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-
-          {/* Popular Tag Chips (Direct match to Popular tags in reference image) */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-            <span className="text-[11px] font-mono text-slate-500">Popular queries:</span>
-            {[
-              { label: "GSTR-3B Auto-Match", q: "Match my purchase bills with GSTR-2B" },
-              { label: "MSME 43B(h) Alert", q: "Are any MSME vendor payments overdue under 43B(h)?" },
-              { label: "Overdue Receivables", q: "Show customers with invoices overdue past 30 days" },
-              { label: "TDS 194Q", q: "Calculate estimated TDS 194Q on high value purchases" },
-              { label: "Cashflow Forecast", q: "Forecast next 30 days cashflow from receivables and payables" },
-            ].map((tag) => (
-              <button
-                key={tag.label}
-                type="button"
-                onClick={() => handleAskWithQuery(tag.q)}
-                className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-400 transition hover:border-sky-500/30 hover:text-sky-300 hover:bg-sky-500/5 font-mono cursor-pointer"
-              >
-                {tag.label}
-              </button>
-            ))}
-          </div>
-
-          <p className="mt-2 text-center text-[10px] text-slate-600 font-mono">
-            Hourly limits: 100 queries/hr · Real-time bank-grade AES-256 encryption
-          </p>
-        </motion.div>
-
-        {/* ── Brand Showcase / Live Ecosystem Grid (Matching 5 Logo Cards from Photo) ── */}
-        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {ecosystemConnectors.map((item) => (
-            <div
-              key={item.name}
-              className="brandgenie-card p-3 flex flex-col items-center justify-center text-center gap-1.5 hover:border-sky-500/30 transition group cursor-pointer"
-              onClick={() => setSelectedConnector(item)}
-            >
-              <div className="flex size-8 items-center justify-center rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 group-hover:bg-sky-500/20 transition">
-                <item.icon className="size-4" />
-              </div>
-              <span className="text-xs font-semibold text-white tracking-tight">{item.name}</span>
-              <span className="inline-flex items-center gap-1 text-[9px] font-mono text-slate-400">
-                <span className="size-1.5 rounded-full bg-emerald-400" />
-                {item.status}
-              </span>
-            </div>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowTodayActions(true)}>
+            Today's actions{todayActionsList.length > 0 ? ` (${todayActionsList.length})` : ""}
+          </Button>
+          <Button size="sm" onClick={() => setLocation("/documents")}>
+            <FileUp className="size-3.5" />
+            Upload invoices
+          </Button>
         </div>
       </motion.div>
 
-      {/* ── 2. Business Health Score Gauge & Plain Summary ────────────────── */}
+      {/* ── 2. Business Health Score ───────────────────────────────────── */}
+      {intelData?.healthScore != null && (
       <motion.div
         variants={fadeUp}
         className="brandgenie-card p-5"
@@ -842,14 +444,14 @@ function WorkspaceOverview({ business }) {
             {/* Visual Health Gauge Badge */}
             <div className="relative flex size-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-sky-500/20 bg-sky-950/20 shadow-lg">
               <span className="font-mono text-3xl font-bold text-white tracking-tight">
-                {intelData?.healthScore ?? 75}
+                {intelData.healthScore}
               </span>
               <span className="text-[10px] font-medium text-slate-400">/ 100</span>
               <span
                 className={`absolute -top-2.5 -right-2.5 rounded-full px-2 py-0.5 text-[9px] font-mono font-bold uppercase border shadow-sm ${
-                  (intelData?.healthScore ?? 75) >= 80
+                  intelData.healthScore >= 80
                     ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                    : (intelData?.healthScore ?? 75) >= 60
+                    : intelData.healthScore >= 60
                     ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
                     : "bg-rose-500/20 text-rose-400 border-rose-500/30"
                 }`}
@@ -912,7 +514,7 @@ function WorkspaceOverview({ business }) {
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          c.score >= 80 ? "bg-emerald-400 shadow-[0_0_8px_#34D399]" : c.score >= 50 ? "bg-amber-400" : "bg-rose-400"
+                          c.score >= 80 ? "bg-emerald-400" : c.score >= 50 ? "bg-amber-400" : "bg-rose-400"
                         }`}
                         style={{ width: `${c.score}%` }}
                       />
@@ -925,14 +527,12 @@ function WorkspaceOverview({ business }) {
           )}
         </AnimatePresence>
       </motion.div>
+      )}
 
       {/* ── 3. Attention Feeds: Needs Action / Worth Reviewing / Looking Good ─ */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/10 text-xs font-mono font-bold text-sky-400">
-              1
-            </span>
             <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Here is what needs your attention</h2>
           </div>
           <span className="text-xs text-slate-400 font-mono">
@@ -1043,9 +643,6 @@ function WorkspaceOverview({ business }) {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/10 text-xs font-mono font-bold text-sky-400">
-              2
-            </span>
             <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Your Financial Snapshot</h2>
           </div>
           <Button
@@ -1235,9 +832,6 @@ function WorkspaceOverview({ business }) {
       {/* ── 5. Quick Workflow Launchers ───────────────────────────────────── */}
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <span className="flex size-6 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/10 text-xs font-mono font-bold text-sky-400">
-            3
-          </span>
           <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Common Workflows</h2>
         </div>
 
@@ -1284,7 +878,7 @@ function WorkspaceOverview({ business }) {
           >
             <div className="flex items-center justify-between">
               <span className="eyebrow-chip inline-flex items-center gap-1.5">
-                <Scale className="size-3 text-sky-400" /> Autonomous CA Works
+                <Scale className="size-3 text-sky-400" /> CA Suite
               </span>
               <span className="flex size-6 items-center justify-center rounded-full bg-white/[0.04] text-slate-400 group-hover:bg-white group-hover:text-[#030712] transition">
                 <ArrowRight className="size-3" />
@@ -1355,14 +949,6 @@ function WorkspaceOverview({ business }) {
         />
       )}
 
-      {selectedConnector && (
-        <ConnectorModal
-          isOpen={true}
-          connector={selectedConnector}
-          onClose={() => setSelectedConnector(null)}
-          onNavigate={(path) => setLocation(path)}
-        />
-      )}
     </motion.div>
   );
 }
@@ -1382,12 +968,12 @@ export default function Dashboard() {
         {businesses.isLoading ? (
           <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-xs font-bold text-muted-foreground">
             <Loader2 className="size-6 animate-spin text-primary" />
-            <span>Opening financial command center…</span>
+            <span>Loading dashboard…</span>
           </div>
         ) : businesses.error ? (
           <div className="mx-auto mt-20 max-w-lg rounded-3xl border border-red-500/20 bg-red-500/10 p-7 text-center">
             <AlertCircle className="mx-auto size-6 text-red-500" />
-            <h2 className="mt-4 text-base font-bold text-foreground">Could not initialize command center</h2>
+            <h2 className="mt-4 text-base font-bold text-foreground">Could not load the dashboard</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{businesses.error.message}</p>
             <Button onClick={() => businesses.refetch()} className="mt-5 rounded-xl font-semibold text-xs">
               Retry Connection

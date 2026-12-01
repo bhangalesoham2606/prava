@@ -1,5 +1,4 @@
 import { PravaMark } from "@/components/PravaMark";
-import { ElectricHorizonBackground } from "@/components/ElectricHorizonBackground";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -602,9 +601,6 @@ export default function Login() {
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[#030405] text-[#F5F7FA] overflow-hidden selection:bg-blue-600/30 selection:text-white">
-      {/* Planetary Horizon Glow */}
-      <ElectricHorizonBackground variant="hero" />
-
       {/* Top Navbar */}
       <header className="relative z-10 border-b border-white/[0.08] bg-[#030405]/80 px-6 py-4 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
@@ -617,7 +613,7 @@ export default function Login() {
               className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
             >
               <GraduationCap className="size-3.5 text-blue-400" />
-              <span>CA Verification Portal</span>
+              <span>CA portal</span>
             </button>
           </div>
         </div>
@@ -628,47 +624,18 @@ export default function Login() {
         <div className="grid w-full gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           {/* Left Column: Context & Overview */}
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
-              <span className="size-2 rounded-full bg-blue-400 animate-pulse shadow-[0_0_8px_rgba(96,165,250,0.8)]" />
-              <span>Production-Grade Authentication & Vault</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl font-bold leading-[1.15] tracking-tight text-white">
-              Autonomous Tax, Ledgers & <span className="text-blue-400">Audit Compliance</span>.
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+              Sign in to your books
             </h1>
 
-            <p className="text-sm leading-relaxed text-slate-400">
-              Two-step verified authentication ensures that corporate returns, Section 43B(h) MSME compliance ledgers, and Supabase cloud document vaults remain strictly isolated and cryptographically secured.
+            <p className="max-w-md text-sm leading-relaxed text-slate-400">
+              Documents, tax estimates and CA review in one workspace. Sign-in is protected by a one-time passcode.
             </p>
-
-            <div className="space-y-3 pt-2">
-              <div className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#07090E] p-3.5">
-                <ShieldCheck className="size-5 shrink-0 text-emerald-400 mt-0.5" />
-                <div className="text-xs">
-                  <span className="font-semibold text-white">Two-Step Security Pipeline: </span>
-                  <span className="text-slate-400">
-                    Password verification is coupled with an enforced 6-digit one-time passcode sent directly to your verified email or mobile phone.
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#07090E] p-3.5">
-                <Building2 className="size-5 shrink-0 text-blue-400 mt-0.5" />
-                <div className="text-xs">
-                  <span className="font-semibold text-white">Audited Access Control: </span>
-                  <span className="text-slate-400">
-                    Role-verified sessions protect GSTIN filings, cash reconciliation tasks, and proprietary financial ledgers.
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Right Column: Interactive Login Box */}
           <div>
             <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#07090E] p-6 sm:p-7 shadow-[0_8px_32px_rgba(0,0,0,0.8)]">
-              <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent" />
-              <div className="pointer-events-none absolute left-1/2 -top-12 h-20 w-1/2 -translate-x-1/2 rounded-full bg-blue-500/10 blur-xl" />
 
               {/* Mode Selector (When not in OTP step or forgot password reset) */}
               {loginStep === "credentials" && forgotStep === "request" && (
@@ -682,7 +649,7 @@ export default function Login() {
                     }}
                     className={`rounded-full py-2 text-xs font-semibold transition-all ${
                       mode === "login"
-                        ? "bg-blue-600 text-white shadow-[0_0_12px_rgba(59,130,246,0.3)]"
+                        ? "bg-blue-600 text-white"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
@@ -697,7 +664,7 @@ export default function Login() {
                     }}
                     className={`rounded-full py-2 text-xs font-semibold transition-all ${
                       mode === "register"
-                        ? "bg-blue-600 text-white shadow-[0_0_12px_rgba(59,130,246,0.3)]"
+                        ? "bg-blue-600 text-white"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
@@ -752,8 +719,8 @@ export default function Login() {
                   )}
                   <span>
                     {loginStep === "otp" || (mode === "forgot" && forgotStep === "verify")
-                      ? "Step 2 // OTP"
-                      : "Step 1 // Auth"
+                      ? "Step 2 of 2"
+                      : "Step 1 of 2"
                   }
                   </span>
                 </div>

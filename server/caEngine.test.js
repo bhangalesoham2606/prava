@@ -165,21 +165,43 @@ describe("Autonomous CA Engine", () => {
     expect(auditBlocked.blockedReason).toContain("17(5)");
   });
 
-  it("generates balanced Schedule III Balance Sheet and Profit & Loss statement", () => {
-    const financials = generateSchedule3Financials({ revenue: 10000000, expenses: 6000000 });
-    expect(financials.balanceSheet.equityAndLiabilities.totalEquityAndLiabilities).toBe(
-      financials.balanceSheet.assets.totalAssets
-    );
-    expect(financials.ratios.length).toBeGreaterThanOrEqual(5);
-    expect(financials.profitAndLoss.profitAfterTax).toBeGreaterThan(0);
+  it("derives profit and loss from invoice totals without inventing a balance sheet", () => {
+    const financials = generateSchedule3Financials({ revenue: 10000000, expenses: 6000000, receivables: 50000 });
+    expect(financials.profitAndLoss.profitBeforeTax).toBe(4000000);
+    expect(financials.outstanding).toEqual({ receivables: 50000, payables: 0 });
+    expect(financials.balanceSheet).toBeUndefined();
+    expect(financials.ratios).toBeUndefined();
+    expect(financials.cin).toBeNull();
   });
 
-  it("generates Form 3CD Tax Audit statutory clauses", () => {
-    const report = generateForm3CDTaxAudit();
-    expect(report.assessmentYear).toBe("2025-26");
-    expect(report.clauses.length).toBeGreaterThanOrEqual(7);
-    expect(report.clauses.some(c => c.clause === "Clause 17")).toBe(true);
-    expect(report.clauses.some(c => c.clause === "Clause 22")).toBe(true);
+  it("marks Form 3CD clauses unavailable unless records support them", () => {
+    const empty = generateForm3CDTaxAudit();
+    expect(empty.clauses.every(c => c.status === "Not available" && c.amountInvolved === null)).toBe(true);
+    expect(empty.assesseeName).toBeNull();
+
+    const report = generateForm3CDTaxAudit({
+      business: { name: "Acme", pan: "ABCDE1234F" },
+      purchaseCount: 1,
+      msme: { totalDisallowanceAmount: 500, overdueInvoicesCount: 1 },
+      tds: { totalTdsRequiredMinor: 20000, vendorsWithTdsObligation: 1 },
+    });
+    expect(report.assesseeName).toBe("Acme");
+    expect(report.clauses.find(c => c.clause === "Clause 22").amountInvolved).toBe(500);
+    expect(report.clauses.find(c => c.clause === "Clause 34").amountInvolved).toBe(200);
+    expect(report.clauses.find(c => c.clause === "Clause 17").status).toBe("Not available");
+  });
+
+  it("never reports input credit as matched without GSTR-2B data", () => {
+    const rec = reconcileGstr2B([{ invoiceNumber: "A", igst: 100, matchStatus: "not_checked" }]);
+    expect(rec).toMatchObject({ total2BItc: 0, itcNotChecked: 100, itcAtRisk: 0, status: "not_checked" });
+    expect(rec.reconciliationRows[0].vendorGstin).toBe("");
+  });
+
+  it("decides the supply type only from real buyer and vendor GSTINs", () => {
+    const base = { taxableAmount: 1000, vendorGstin: "27AAAAA0000A1Z5" };
+    expect(auditVendorInvoice(base)).toMatchObject({ cgst: null, sgst: null, igst: null });
+    expect(auditVendorInvoice({ ...base, buyerGstin: "27BBBBB0000B1Z5" })).toMatchObject({ cgst: 90, sgst: 90, igst: 0 });
+    expect(auditVendorInvoice({ ...base, buyerGstin: "29BBBBB0000B1Z5" })).toMatchObject({ cgst: 0, sgst: 0, igst: 180 });
   });
 
   it("answers CA consultation questions using RAG engine", () => {

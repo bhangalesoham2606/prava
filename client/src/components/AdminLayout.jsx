@@ -129,7 +129,7 @@ export default function AdminLayout({ children, title, subtitle }) {
               </span>
             </div>
           </Link>
-          <span className="flex size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" title="System Operational" />
+          <span className="flex size-2 rounded-full bg-emerald-400" title="System Operational" />
         </div>
 
         {/* Navigation Groups */}

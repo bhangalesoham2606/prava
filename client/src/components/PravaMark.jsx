@@ -24,14 +24,11 @@ export function PravaMark({ className, inverse = false, size = "md", showText = 
         md: "text-base",
         lg: "text-xl",
     };
-    return (<div className={cn("inline-flex items-center gap-2 select-none", className)} aria-label="Prava Operating System">
+    return (<div className={cn("inline-flex items-center gap-2 select-none", className)} aria-label="Prava">
       <PravaLogoIcon size={size}/>
       {showText && (<div className="flex items-baseline gap-1 leading-none">
           <span className={cn("font-['Playfair_Display',Georgia,serif] font-bold tracking-tight", textSizes[size], inverse ? "text-white" : "text-slate-900 dark:text-white")}>
             Prava
-          </span>
-          <span className="text-[8px] font-mono font-bold tracking-widest text-emerald-500/90 uppercase">
-            OS
           </span>
         </div>)}
     </div>);

@@ -155,7 +155,7 @@ export default function Integrations() {
             <div className="max-w-2xl">
               <div className="flex items-center gap-2">
                 <span className="eyebrow-chip inline-flex items-center gap-1.5 text-cyan-400">
-                  <Zap className="size-3" /> Autonomous Ecosystem
+                  <Zap className="size-3" /> Integrations
                 </span>
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
                   All Systems Operational
