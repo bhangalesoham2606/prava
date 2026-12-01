@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_API_KEY_URL = "https://aistudio.google.com/apikey";
 export const GEMINI_BILLING_URL = "https://aistudio.google.com/billing";
 export const DEFAULT_HEALTH_CACHE_MS = Number(process.env.OCR_HEALTH_CACHE_MS) || 120000;

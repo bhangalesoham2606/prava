@@ -312,7 +312,7 @@ describe("OCR diagnostics", () => {
     });
 
     expect(status.keyConfigured).toBe(true);
-    expect(status.model).toBe("gemini-2.5-flash");
+    expect(status.model).toBe("gemini-3.5-flash-lite");
     expect(status.geminiAvailable).toBe(false);
     expect(status.localOcrAvailable).toBe(true);
     expect(status.code).toBe(OCR_ERROR_CODES.BILLING_REQUIRED);

@@ -433,7 +433,7 @@ describe("Gemini document extraction pipeline", () => {
     ).rejects.toBeInstanceOf(OcrConfigurationError);
 
     const settings = assertGeminiConfigured({ GEMINI_API_KEY: "abc123" });
-    expect(settings.model).toBe("gemini-2.5-flash");
+    expect(settings.model).toBe("gemini-3.5-flash-lite");
     expect(assertGeminiConfigured({ GEMINI_API_KEY: "abc", GEMINI_MODEL: "gemini-custom" }).model).toBe("gemini-custom");
   });
 
