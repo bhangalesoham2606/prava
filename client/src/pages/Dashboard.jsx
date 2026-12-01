@@ -70,7 +70,7 @@ function DisclosureModal({ isOpen, onClose, title, level1, level2, level3, curre
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-white/20 bg-card p-6 shadow-2xl backdrop-blur-2xl"
+        className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 shadow-2xl"
       >
         <button
           onClick={onClose}
@@ -161,7 +161,7 @@ function TodayActionsDrawer({ isOpen, onClose, actions = [], onNavigate }) {
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="relative w-full max-w-xl rounded-3xl border border-white/20 bg-card p-6 shadow-2xl backdrop-blur-2xl"
+        className="relative w-full max-w-xl rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-6 shadow-2xl"
       >
         <button
           onClick={onClose}
@@ -324,7 +324,7 @@ function ConnectorModal({ isOpen, onClose, connector, onNavigate }) {
             <div className="flex items-center gap-2">
               <h3 className="text-lg font-bold text-white tracking-tight">{connector.name}</h3>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-emerald-400">
-                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="size-1.5 rounded-full bg-emerald-400" />
                 {connector.status}
               </span>
             </div>
@@ -656,7 +656,7 @@ function WorkspaceOverview({ business }) {
 
   return (
     <motion.div
-      className="mx-auto max-w-6xl space-y-7 py-2"
+      className="mx-auto max-w-6xl space-y-6 py-2"
       initial="hidden"
       animate="visible"
       variants={staggerContainer(0.06)}
@@ -812,7 +812,7 @@ function WorkspaceOverview({ business }) {
         </motion.div>
 
         {/* ── Brand Showcase / Live Ecosystem Grid (Matching 5 Logo Cards from Photo) ── */}
-        <div className="mx-auto mt-8 max-w-4xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {ecosystemConnectors.map((item) => (
             <div
               key={item.name}
@@ -824,7 +824,7 @@ function WorkspaceOverview({ business }) {
               </div>
               <span className="text-xs font-semibold text-white tracking-tight">{item.name}</span>
               <span className="inline-flex items-center gap-1 text-[9px] font-mono text-slate-400">
-                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="size-1.5 rounded-full bg-emerald-400" />
                 {item.status}
               </span>
             </div>
@@ -835,7 +835,7 @@ function WorkspaceOverview({ business }) {
       {/* ── 2. Business Health Score Gauge & Plain Summary ────────────────── */}
       <motion.div
         variants={fadeUp}
-        className="brandgenie-card p-6"
+        className="brandgenie-card p-5"
       >
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-5">
@@ -1043,10 +1043,10 @@ function WorkspaceOverview({ business }) {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+            <span className="flex size-6 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/10 text-xs font-mono font-bold text-sky-400">
               2
             </span>
-            <h2 className="text-base sm:text-lg font-bold text-foreground">Your Financial Snapshot</h2>
+            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Your Financial Snapshot</h2>
           </div>
           <Button
             variant="ghost"
@@ -1241,7 +1241,7 @@ function WorkspaceOverview({ business }) {
           <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">Common Workflows</h2>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
           <div
             onClick={() => setLocation("/documents")}
             className="brandgenie-card group p-5 cursor-pointer hover:border-sky-500/40"

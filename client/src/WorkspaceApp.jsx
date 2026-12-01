@@ -58,7 +58,7 @@ function DeferredPage({ component: Component }) {
 }
 export default function WorkspaceApp() {
     return (<ErrorBoundary>
-      <ThemeProvider defaultTheme="light" switchable={true}>
+      <ThemeProvider defaultTheme="dark" switchable={false}>
         <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/10 selection:text-foreground">
           <TooltipProvider>
             <Toaster />

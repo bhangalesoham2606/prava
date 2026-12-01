@@ -122,6 +122,7 @@ function CurrencyMatrixWidget() {
     const business = businesses.data?.[0];
     const { getRate, ratesError } = useCurrencyRates();
     const [isExpanded, setIsExpanded] = useState(false);
+    const [showFeed, setShowFeed] = useState(false);
     const [switchingTo, setSwitchingTo] = useState(null);
 
     const updateProfile = useMutation({
@@ -173,105 +174,27 @@ function CurrencyMatrixWidget() {
     }
 
     return (
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0F19] p-3 shadow-lg">
-            {/* Ambient Neon Accent Top Line */}
-            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
-
-            {/* HUD Header */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                    <span className="relative flex size-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
-                        <span className="relative inline-flex size-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
-                    </span>
-                    <span className="text-[9px] font-mono font-semibold tracking-wider text-slate-400 uppercase">
+        <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0F19] shadow-sm">
+            {/* Compact single-row bar by default: convert grid and rate feed stay behind the toggle */}
+            <button
+                onClick={() => setIsExpanded((prev) => !prev)}
+                aria-expanded={isExpanded}
+                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-white/[0.03]"
+            >
+                <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="size-1.5 shrink-0 rounded-full bg-cyan-400" />
+                    <span className="truncate text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-400">
                         FX MATRIX · LIVE
                     </span>
-                </div>
-                <span className="rounded-full bg-cyan-500/10 px-2 py-0.5 text-[8px] font-mono font-medium text-cyan-400 border border-cyan-500/25">
-                    {ratesError ? "EST. FEED" : "CORS 24H"}
                 </span>
-            </div>
+                <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-xs">{currentProfile.flag}</span>
+                    <span className="text-[10px] font-mono font-semibold text-white">{business.currency}</span>
+                    <ChevronDown className={`size-3 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                </span>
+            </button>
 
-            {/* Active Currency Card */}
-            <div className="mt-2.5 flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#0E1424] px-2.5 py-2">
-                <div className="flex items-center gap-2">
-                    <span className="text-lg">{currentProfile.flag}</span>
-                    <div>
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-white font-mono">{business.currency}</span>
-                            <span className="text-[10px] text-slate-400">({currentProfile.symbol})</span>
-                        </div>
-                        <p className="text-[9px] font-mono text-slate-400">
-                            {business.currency === "USD" ? "Base Currency" : `1 USD ≈ ${currentRateVsUSD.toFixed(2)} ${business.currency}`}
-                        </p>
-                    </div>
-                </div>
-
-                {/* Country Selector Dropdown */}
-                <select
-                    aria-label="Change workspace country and currency"
-                    value={business.country}
-                    disabled={updateProfile.isPending}
-                    onChange={(e) => handleCountryChange(e.target.value)}
-                    className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#070A12] px-2 py-1 text-[10px] font-mono font-medium text-slate-200 outline-none hover:border-cyan-500/40 focus:border-cyan-400 transition [&>option]:bg-[#070A12] [&>option]:text-slate-200"
-                >
-                    {countryOptions.map((c) => (
-                        <option key={c.code} value={c.code}>
-                            {c.flag} {c.code} · {c.currency}
-                        </option>
-                    ))}
-                </select>
-            </div>
-
-            {/* Quick Currency Switch Pills */}
-            <div className="mt-2.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-[8px] font-mono uppercase tracking-wider font-semibold text-slate-400">
-                        INSTANT CONVERT
-                    </span>
-                    <button
-                        onClick={() => setIsExpanded((s) => !s)}
-                        className="flex items-center gap-1 text-[8px] font-mono font-medium text-slate-400 hover:text-cyan-400 transition"
-                    >
-                        <span>{isExpanded ? "Hide Feed" : "All 11 Feeds"}</span>
-                        <ChevronDown className={`size-2.5 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-                    </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                    {TOP_CURRENCIES.map((curr) => {
-                        const isActive = business.country === curr.code;
-                        const isPendingThis = switchingTo === curr.code;
-                        return (
-                            <motion.button
-                                key={curr.code}
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                disabled={updateProfile.isPending}
-                                onClick={() => handleCountryChange(curr.code)}
-                                className={`relative flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-mono font-medium transition-all ${
-                                    isActive
-                                        ? "border-cyan-500/60 bg-cyan-500/20 text-white shadow-[0_0_12px_rgba(34,211,238,0.2)]"
-                                        : "border-white/[0.06] bg-[#0E1424] text-slate-400 hover:border-white/[0.14] hover:text-white"
-                                }`}
-                            >
-                                {isPendingThis ? (
-                                    <span className="size-3 animate-spin rounded-full border border-cyan-400 border-t-transparent" />
-                                ) : (
-                                    <>
-                                        <span className="text-[9px] text-slate-400">{curr.symbol}</span>
-                                        <span>{curr.label}</span>
-                                    </>
-                                )}
-                            </motion.button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Expandable Full Exchange Rate Board */}
-            <AnimatePresence>
+            <AnimatePresence initial={false}>
                 {isExpanded && (
                     <motion.div
                         initial={{ opacity: 0, height: 0 }}
@@ -279,42 +202,139 @@ function CurrencyMatrixWidget() {
                         exit={{ opacity: 0, height: 0 }}
                         className="overflow-hidden"
                     >
-                        <div className="mt-2.5 rounded-xl border border-white/[0.06] bg-[#070A12] p-2 space-y-1">
-                            <div className="flex items-center justify-between pb-1 border-b border-white/[0.06]">
-                                <span className="text-[8px] font-mono uppercase font-bold text-slate-400">
-                                    1 {business.currency} EQUALS
-                                </span>
-                                <span className="text-[8px] font-mono font-bold text-cyan-400">LIVE FEED</span>
+                        <div className="space-y-2.5 border-t border-white/[0.06] p-3">
+                            {/* Active Currency Card */}
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    <span className="text-lg">{currentProfile.flag}</span>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-xs font-semibold text-white font-mono">{business.currency}</span>
+                                            <span className="text-[10px] text-slate-400">({currentProfile.symbol})</span>
+                                        </div>
+                                        <p className="truncate text-[9px] font-mono text-slate-400">
+                                            {business.currency === "USD" ? "Base Currency" : `1 USD ≈ ${currentRateVsUSD.toFixed(2)} ${business.currency}`}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Country Selector Dropdown */}
+                                <select
+                                    aria-label="Change workspace country and currency"
+                                    value={business.country}
+                                    disabled={updateProfile.isPending}
+                                    onChange={(e) => handleCountryChange(e.target.value)}
+                                    className="shrink-0 cursor-pointer rounded-lg border border-white/[0.08] bg-[#070A12] px-2 py-1 text-[10px] font-mono font-medium text-slate-200 outline-none hover:border-cyan-500/40 focus:border-cyan-400 transition [&>option]:bg-[#070A12] [&>option]:text-slate-200"
+                                >
+                                    {countryOptions.map((c) => (
+                                        <option key={c.code} value={c.code}>
+                                            {c.flag} {c.code} · {c.currency}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                            <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-                                {countryOptions
-                                    .filter((c) => c.currency !== business.currency)
-                                    .map((target) => {
-                                        const rate = getRate(business.currency, target.currency);
+
+                            {/* Quick Currency Switch Pills */}
+                            <div>
+                                <div className="mb-1.5 flex items-center justify-between">
+                                    <span className="text-[8px] font-mono uppercase tracking-wider font-semibold text-slate-400">
+                                        INSTANT CONVERT
+                                    </span>
+                                    <span className="rounded-full bg-cyan-500/10 px-2 py-0.5 text-[8px] font-mono font-medium text-cyan-400 border border-cyan-500/25">
+                                        {ratesError ? "EST. FEED" : "CORS 24H"}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {TOP_CURRENCIES.map((curr) => {
+                                        const isActive = business.country === curr.code;
+                                        const isPendingThis = switchingTo === curr.code;
                                         return (
-                                            <div
-                                                key={target.code}
-                                                onClick={() => handleCountryChange(target.code)}
-                                                className="flex cursor-pointer items-center justify-between rounded px-1.5 py-0.5 hover:bg-white/[0.06] transition"
+                                            <motion.button
+                                                key={curr.code}
+                                                whileTap={{ scale: 0.98 }}
+                                                disabled={updateProfile.isPending}
+                                                onClick={() => handleCountryChange(curr.code)}
+                                                className={`relative flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-mono font-medium transition-colors ${
+                                                    isActive
+                                                        ? "border-cyan-500/50 bg-cyan-500/15 text-white"
+                                                        : "border-white/[0.06] bg-[#0E1424] text-slate-400 hover:border-white/[0.14] hover:text-white"
+                                                }`}
                                             >
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="text-xs">{target.flag}</span>
-                                                    <span className="text-[9px] font-mono font-bold text-slate-300">
-                                                        {target.currency}
-                                                    </span>
-                                                </div>
-                                                <span className="text-[9px] font-mono font-bold text-cyan-400">
-                                                    {rate < 0.01
-                                                        ? rate.toFixed(5)
-                                                        : rate < 1
-                                                        ? rate.toFixed(3)
-                                                        : rate < 100
-                                                        ? rate.toFixed(2)
-                                                        : rate.toFixed(1)}
-                                                </span>
-                                            </div>
+                                                {isPendingThis ? (
+                                                    <span className="size-3 animate-spin rounded-full border border-cyan-400 border-t-transparent" />
+                                                ) : (
+                                                    <>
+                                                        <span className="text-[9px] text-slate-400">{curr.symbol}</span>
+                                                        <span>{curr.label}</span>
+                                                    </>
+                                                )}
+                                            </motion.button>
                                         );
                                     })}
+                                </div>
+                            </div>
+
+                            {/* Expandable Full Exchange Rate Board */}
+                            <div>
+                                <button
+                                    onClick={() => setShowFeed((prev) => !prev)}
+                                    aria-expanded={showFeed}
+                                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-white/[0.06] py-1 text-[8px] font-mono font-medium text-slate-400 transition hover:border-white/[0.14] hover:text-white"
+                                >
+                                    <span>{showFeed ? "Hide Feed" : "All 11 Feeds"}</span>
+                                    <ChevronDown className={`size-2.5 transition-transform ${showFeed ? "rotate-180" : ""}`} />
+                                </button>
+
+                                <AnimatePresence initial={false}>
+                                    {showFeed && (
+                                        <motion.div
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{ opacity: 1, height: "auto" }}
+                                            exit={{ opacity: 0, height: 0 }}
+                                            className="overflow-hidden"
+                                        >
+                                            <div className="mt-2.5 rounded-xl border border-white/[0.06] bg-[#070A12] p-2 space-y-1">
+                                                <div className="flex items-center justify-between pb-1 border-b border-white/[0.06]">
+                                                    <span className="text-[8px] font-mono uppercase font-bold text-slate-400">
+                                                        1 {business.currency} EQUALS
+                                                    </span>
+                                                    <span className="text-[8px] font-mono font-bold text-cyan-400">LIVE FEED</span>
+                                                </div>
+                                                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                                                    {countryOptions
+                                                        .filter((c) => c.currency !== business.currency)
+                                                        .map((target) => {
+                                                            const rate = getRate(business.currency, target.currency);
+                                                            return (
+                                                                <div
+                                                                    key={target.code}
+                                                                    onClick={() => handleCountryChange(target.code)}
+                                                                    className="flex cursor-pointer items-center justify-between rounded px-1.5 py-0.5 hover:bg-white/[0.06] transition"
+                                                                >
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <span className="text-xs">{target.flag}</span>
+                                                                        <span className="text-[9px] font-mono font-bold text-slate-300">
+                                                                            {target.currency}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="text-[9px] font-mono font-bold text-cyan-400">
+                                                                        {rate < 0.01
+                                                                            ? rate.toFixed(5)
+                                                                            : rate < 1
+                                                                            ? rate.toFixed(3)
+                                                                            : rate < 100
+                                                                            ? rate.toFixed(2)
+                                                                            : rate.toFixed(1)}
+                                                                    </span>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
                         </div>
                     </motion.div>
@@ -1033,8 +1053,8 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
             {/* ── MAIN CONTENT AREA (Futuristic HUD Top Navbar & Canvas) ── */}
             <SidebarInset className="bg-[#030712] relative z-10 min-h-screen text-white">
                 {/* ── FUTURISTIC HUD TOP BAR ─────────────────────────────────────── */}
-                <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#030712]/75 px-4 sm:px-6 backdrop-blur-2xl">
-                    <div className="flex items-center gap-3">
+                <div className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#030712]/85 px-4 sm:px-6 backdrop-blur-xl">
+                    <div className="flex min-w-0 items-center gap-3">
                         <SidebarTrigger
                             aria-label="Toggle navigation"
                             className="size-8 rounded-xl border border-white/[0.08] bg-[#0B0F19] text-slate-400 hover:border-slate-700 hover:text-white shadow-xs focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -1056,7 +1076,7 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-2.5">
+                    <div className="flex shrink-0 items-center gap-2">
                         {/* Ledger telemetry derived from persisted documents */}
                         <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#0B0F19] px-2.5 py-1">
                             <span
@@ -1111,8 +1131,6 @@ function DashboardLayoutContent({ children, user, logout, setSidebarWidth }) {
                     </div>
                 </div>
 
-                {/* Global Planetary Horizon Effect */}
-                <ElectricHorizonBackground variant={location === "/dashboard" ? "hero" : "header"} />
 
                 {/* Dynamic Page Content with Spring Transition */}
                 <AnimatePresence mode="wait">
