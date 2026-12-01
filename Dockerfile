@@ -19,7 +19,7 @@ RUN npm ci --include=dev --legacy-peer-deps
 COPY . .
 
 # Build frontend and compile backend into /app/dist
-RUN npm run build
+RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
 
 # Run this target as a one-off job before deploying the application image.
 FROM builder AS migrator
